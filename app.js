@@ -49,6 +49,7 @@ async function boot(){
   const prof=await metaGet('profile')||{};
   S.user={...sess.user,role:sess.user.email===CFG.admin?'admin':(prof.role||'staff'),approved:sess.user.email===CFG.admin?true:!!prof.approved,name:prof.name||sess.user.name||'',username:prof.username||''};
   await loadAll();
+  if(!S.user.approved){await checkProfile()}
   if(!S.user.approved){showWait();return}
   startApp();checkProfile().then(sync);return}
  if(localStorage.getItem('mbl_local')){
@@ -62,7 +63,7 @@ async function checkProfile(){
    try{await api('/rest/v1/ln_profiles',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(p)})}catch(e){}}
   S.user.role=p.role;S.user.approved=!!p.approved;S.user.name=p.name||S.user.name;S.user.username=p.username||'';
   await metaSet('profile',{role:p.role,approved:!!p.approved,name:p.name,username:p.username||''});
-  if(!p.approved){showWait()}
+  if(!p.approved){showWait()}else if(!$('.shell')){boot()}
  }catch(e){console.warn('profile',e);if(!S.user.approved&&!$('.shell'))showWait('تعذر الاتصال. جرّب تحديث الصفحة.')}}
 function showWait(msg){
  $('#app').innerHTML='<div class="login"><div class="box"><img src="'+logoSrc()+'" alt=""><h1>MB Lines</h1><p>'+E(msg||'حسابك في انتظار موافقة المدير. بعد الموافقة اضغط تحديث.')+'</p><button class="btn" style="width:100%" id="wR">تحديث</button><button class="btn ghost" style="width:100%;margin-top:8px" data-act="logout">خروج</button></div></div>';
