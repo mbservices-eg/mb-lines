@@ -36,7 +36,7 @@ function onDataChanged(){if(hasSheet()){S.dirtyRender=true}else render()}
 
 /* ---------- boot ---------- */
 async function boot(){
- if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
  if(location.hash.indexOf('#demo')===0){
   S.mode='local';S.user={id:'local',email:'',name:'باسم',username:'basem',role:'admin',approved:true};
   DB=await openDB('mbl-demo');await loadAll();
