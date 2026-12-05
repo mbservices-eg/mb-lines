@@ -16,10 +16,11 @@ const fmtD=s=>{if(!s)return'';const d=pd(s);return d.getDate()+' '+MONTHS[d.getM
 const fmtDs=s=>{if(!s)return'';const d=pd(s);return d.getDate()+' '+MONTHS[d.getMonth()]};
 const fmtTs=ms=>{if(!ms)return'';const d=new Date(+ms);const t=today()===dstr(d)?'اليوم':fmtDs(dstr(d));return t+' · '+p2(d.getHours())+':'+p2(d.getMinutes())};
 const normPh=p=>String(p||'').replace(/[^\d]/g,'').replace(/^0020/,'').replace(/^20/,'').replace(/^0/,'');
+const waNum=p=>{let n=String(p||'').replace(/\D/g,'');if(!n)return '';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('20'))return n;if(n.startsWith('0'))return '20'+n.slice(1);if(n.length===10&&n.startsWith('1'))return '20'+n;return n};
 
 /* ---------- lookups ---------- */
-const STATUS={new:['جديد','b-new'],contacted:['تم التواصل','b-doing'],interested:['مهتم','b-paused'],subscribed:['مشترك','b-done'],refused:['رفض','b-late']};
-const UPDK={call:'مكالمة',visit:'زيارة',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
+const STATUS={new:['جديد','b-new'],contacted:['تم التواصل','b-doing'],interested:['مهتم','b-paused'],switching:['قيد التحويل','b-paused'],subscribed:['مشترك','b-done'],refused:['رفض','b-late']};
+const UPDK={call:'مكالمة',visit:'زيارة',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
 const DEFPKG=[{name:'باقة 70',price:450},{name:'باقة 140',price:550},{name:'باقة 240',price:750}];
 
 /* ---------- storage ---------- */

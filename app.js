@@ -158,7 +158,7 @@ function crow(c){
   <div class="av">${E((d.name||'?').trim().charAt(0))}</div>
   <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span></div>
    <div class="csub">${d.pkg?`<span class="pk">${E(d.pkg)}</span>`:''}<span dir="ltr">${E(d.mobile||'—')}</span>${d.landline?`<span class="sm muted" dir="ltr">أرضي ${E(d.landline)}</span>`:''}</div>
-   ${last?`<div class="clast">${ico('clock')}<span>${E(UPDK[last.data.kind]||'')} · ${E(last.data.text||'')}</span></div>`:''}</div>
+   ${last?`<div class="clast">${ico('clock')}<span>${E(UPDK[last.data.kind]||'')} · ${E(last.data.text||'')} — ${E(staffName(last.data.by))} · ${fmtTs(last.data.at)}</span></div>`:''}</div>
   <div class="cend">${ico('back')}</div></div>`;
 }
 function vClients(){
@@ -166,7 +166,7 @@ function vClients(){
  let list=clients();
  if(f!=='all')list=list.filter(c=>c.data.status===f);
  if(q)list=list.filter(c=>{const d=c.data;return [d.name,d.mobile,d.landline,d.pkg,d.area,d.notes].some(x=>String(x||'').toLowerCase().includes(q.toLowerCase()))||normPh(d.mobile).includes(normPh(q))});
- const chips=[['all','الكل'],['new','جديد'],['contacted','تم التواصل'],['interested','مهتم'],['subscribed','مشترك'],['refused','رفض']];
+ const chips=[['all','الكل'],['new','جديد'],['contacted','تم التواصل'],['interested','مهتم'],['switching','قيد التحويل'],['subscribed','مشترك'],['refused','رفض']];
  return `<div class="card" style="padding:10px"><div class="srch">${ico('search')}<input type="text" id="cq" placeholder="ابحث بالاسم أو الموبايل أو الباقة" value="${E(S.clientQ||'')}"></div>
   <div class="chips">${chips.map(([k,l])=>`<button class="chipf ${f===k?'on':''}" data-act="cfilter" data-v="${k}">${l}${k!=='all'?` <b>${clients().filter(c=>c.data.status===k).length}</b>`:''}</button>`).join('')}</div></div>
  <div class="sm muted" style="margin:0 4px 8px">${list.length} عميل</div>
@@ -208,19 +208,20 @@ function vClient(){
  <div class="card clihead"><div class="row sp"><div class="row"><div class="av big">${E((d.name||'?').charAt(0))}</div><div><h2>${E(d.name)}</h2><span class="badge ${st[1]}">${st[0]}</span>${d.pkg?` <span class="badge">${E(d.pkg)}</span>`:''}</div></div>
   <button class="btn sec sm" data-act="editclient" data-id="${c.id}" aria-label="تعديل">${ico('edit')}</button></div>
   <div class="row wrap" style="margin-top:12px">
-   ${d.mobile?`<a class="btn sm ghost" href="tel:${E(d.mobile)}">${ico('phone')} اتصال</a><a class="btn sm ok" href="https://wa.me/2${E(normPh(d.mobile))}" target="_blank" rel="noopener">${ico('wa')} واتساب</a>`:''}
+   ${d.mobile?`<a class="btn sm ghost" href="tel:${E(d.mobile)}">${ico('phone')} اتصال</a><a class="btn sm ok" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')} واتساب</a>`:''}
    ${d.status!=='subscribed'?`<button class="btn sm" data-act="subscribe" data-id="${c.id}">${ico('wifi')} تم الاشتراك</button>`:`<button class="btn sm ghost" data-act="unsubscribe" data-id="${c.id}">إلغاء الاشتراك</button>`}
-  </div></div>
+  </div>
+  ${up.length?`<div class="lasttouch">${ico('clock')}<span>آخر تحديث: <b>${E(UPDK[up[0].data.kind]||'')}</b> — ${E(up[0].data.text||'')}</span><small>${E(staffName(up[0].data.by))} · ${fmtTs(up[0].data.at)}</small></div>`:'<div class="lasttouch empty2">لسه مفيش تحديث — أول ما تكتب «ايه اللي تم» هيظهر هنا مين آخر واحد لمس العميل وامتى.</div>'}</div>
  <div class="card"><h3>البيانات</h3><div class="info">
-  <div><small>الموبايل</small><span dir="ltr">${E(d.mobile||'—')}</span></div>
-  <div><small>الأرضي</small><span dir="ltr">${E(d.landline||'—')}</span></div>
+  <div><small>الموبايل — واتساب</small>${d.mobile?`<a class="telink wa" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')}<span dir="ltr">${E(d.mobile)}</span></a>`:'<span>—</span>'}</div>
+  <div><small>الأرضي — اتصال</small>${d.landline?`<a class="telink" href="tel:${E(d.landline)}">${ico('phone')}<span dir="ltr">${E(d.landline)}</span></a>`:'<span>—</span>'}</div>
   <div><small>الباقة</small><span>${E(d.pkg||'—')}</span></div>
   <div><small>السعر</small><span>${d.price?E(String(d.price))+' ج':'—'}</span></div>
   <div><small>المنطقة / العنوان</small><span>${E(d.area||'—')}</span></div>
   <div><small>${d.status==='subscribed'?'تاريخ الاشتراك':'أضيف بواسطة'}</small><span>${d.status==='subscribed'?(d.subAt?fmtD(d.subAt):'—'):E(staffName(c.owner))}</span></div>
- </div>${d.notes?`<div class="sm" style="background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:6px">${E(d.notes)}</div>`:''}</div>
+ </div>${d.mobile?'<div class="tapnote">اضغط على رقم الموبايل يفتح واتساب العميل على طول.</div>':''}${d.notes?`<div class="sm" style="background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:6px">${E(d.notes)}</div>`:''}</div>
  <div class="card"><h3>ملفات العميل</h3><div class="files">${slots.map(([k,l,ic])=>{const f=fileSlot(c.id,k);
-  return `<div class="fslot ${f?'has':''}" data-act="${f?'viewfile':'addfile'}" data-id="${c.id}" data-slot="${k}" ${f?`data-fid="${f.id}"`:''}>
+  return `<div class="fslot ${f?'has':''}" data-act="${f?'viewfile':'addfile'}" data-id="${f?f.id:c.id}" data-slot="${k}">
    ${f?`<img src="${f.data.data}" alt="${l}">`:`<div class="fic">${ico(ic)}</div>`}
    <span>${l}</span>${f?`<button class="fx" data-act="delfile" data-id="${f.id}" aria-label="حذف">✕</button>`:'<small>اضغط للتصوير أو الرفع</small>'}</div>`}).join('')}</div></div>
  <div class="card"><h3>المدفوعات</h3>
@@ -232,7 +233,7 @@ function vClient(){
   <textarea id="ut" placeholder="ايه اللي تم مع العميل؟ مثال: اتصلت بيه ووعد يرد بعد ما يشوف التغطية"></textarea>
   <button class="btn" data-act="addupdate" data-id="${c.id}">${ico('plus')} حفظ التحديث</button></div></div>
  <div class="card"><h3>سجل التحديثات (${up.length})</h3>${up.length?`<div class="hist">${up.map(u=>`<div><b>${E(UPDK[u.data.kind]||'')}</b> ${E(u.data.text||'')}<small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div>`).join('')}</div>`:'<div class="empty">لسه مفيش تحديثات على العميل ده</div>'}</div>
- <div class="card"><h3>مهام العميل</h3>${ts.length?ts.map(trowTask).join(''):'<div class="empty">مفيش مهام</div>'}<button class="btn sec sm" style="margin-top:8px" data-act="addtask" data-cid="${c.id}">${ico('plus')} مهمة للعميل</button></div>`;
+ <div class="card"><h3>مهام العميل</h3>${ts.length?ts.map(trowTask).join(''):'<div class="empty">مفيش مهام</div>'}<button class="btn sec sm" style="margin-top:8px" data-act="addtask" data-id="${c.id}">${ico('plus')} مهمة للعميل</button></div>`;
 }
 function vAdmin(){
  const ps=S.profiles||[];
@@ -249,7 +250,7 @@ function vAdmin(){
   <p class="sm muted" style="margin:8px 0 0">الموظف يدخل باسم الدخول أو البريد، ويشوف نفس العملاء والمهام.</p></div>
  ${pend.length?`<div class="card"><h3>في انتظار الموافقة</h3>${pend.map(p=>`<div class="prow"><b>${E(p.name||p.email)}</b><span class="sm muted" dir="ltr">${E(p.email)}</span><button class="btn sm ok" data-act="approve" data-id="${p.id}">موافقة</button></div>`).join('')}</div>`:''}
  <div class="card"><h3>الحسابات (${ps.length})</h3>${ps.map(p=>`<div class="prow"><div style="min-width:0"><b>${E(p.name||p.email)}</b>${p.role==='admin'?' <span class="badge">مدير</span>':''}<div class="sm muted" dir="ltr">${E([p.username,p.email].filter(Boolean).join(' · '))}</div></div><div class="row" style="gap:6px;flex:none">${p.role!=='admin'?`<button class="btn sm ghost" data-act="toggstaff" data-id="${p.id}">${p.approved?'إيقاف':'تفعيل'}</button><button class="btn sm sec" data-act="passreset" data-id="${p.id}">كلمة المرور</button>`:'<span class="badge b-done">مفعّل</span>'}</div></div>`).join('')||'<div class="empty">مفيش حسابات</div>'}</div>
- <div class="card"><h3>الباقات والأسعار</h3><div id="pkgList">${pk.map((p,i)=>`<div class="row" style="margin-bottom:8px"><input type="text" data-pk="n" data-i="${i}" value="${E(p.name)}" style="min-width:0"><input type="number" data-pk="p" data-i="${i}" value="${E(String(p.price))}" style="max-width:110px"><button class="btn sm bad" data-act="delpkg" data-i="${i}">✕</button></div>`).join('')}</div>
+ <div class="card"><h3>الباقات والأسعار</h3><div id="pkgList">${pk.map((p,i)=>`<div class="row" style="margin-bottom:8px"><input type="text" data-pk="n" data-i="${i}" value="${E(p.name)}" style="min-width:0"><input type="number" data-pk="p" data-i="${i}" value="${E(String(p.price))}" style="max-width:110px"><button class="btn sm bad" data-act="delpkg" data-id="${i}">✕</button></div>`).join('')}</div>
   <button class="btn sec sm" data-act="addpkg">${ico('plus')} باقة</button> <button class="btn sm" data-act="savepkg">حفظ الباقات</button></div>
  <div class="card"><h3>تغيير كلمة المرور بتاعتي</h3>
   <div class="fg"><label class="f"><span>كلمة المرور الجديدة</span><input type="password" id="cp1" dir="ltr"></label>
@@ -271,8 +272,17 @@ function vSet(){
 
 /* ---------- forms ---------- */
 function field(id,l,inner,cls){return `<label class="f ${cls||''}"><span>${l}</span>${inner}</label>`}
+const FSLOTS=[['idf','بطاقة — وجه','card'],['idb','بطاقة — ظهر','card'],['router','الراوتر','router']];
+let PEND={},PFCID='';
+function formFilesHTML(){
+ return FSLOTS.map(([k,l,ic])=>{
+  const pend=PEND[k],ex=PFCID?fileSlot(PFCID,k):null,src=pend||(ex?ex.data.data:'');
+  return `<div class="fslot ${src?'has':''}" data-act="pickform" data-slot="${k}">
+   ${src?`<img src="${src}" alt="${l}">`:`<div class="fic">${ico(ic)}</div>`}
+   <span>${l}</span>${src?'':'<small>اضغط للتصوير أو الرفع</small>'}</div>`}).join('')}
+function paintFormFiles(){const el=$('#pfiles');if(el)el.innerHTML=formFilesHTML()}
 function clientForm(c){
- const d=c?c.data:{};
+ const d=c?c.data:{};PEND={};PFCID=c?c.id:'';
  const pk=(S.cfg.pkg||DEFPKG);
  sheet(`<h2><span>${c?'تعديل بيانات العميل':'عميل جديد'}</span><button class="x" data-act="close">✕</button></h2>
  ${field('fn','الاسم *',`<input type="text" id="fn" value="${E(d.name||'')}" placeholder="اسم العميل">`)}
@@ -286,6 +296,7 @@ function clientForm(c){
  <div class="fg">${field('fpay','المدفوع — البند',`<input type="text" id="fpay" list="fItems" value="" placeholder="اشتراك شهري / تركيب / راوتر"><datalist id="fItems"><option value="اشتراك شهري"><option value="تركيب"><option value="راوتر"><option value="تجديد"></datalist>`)}
  ${field('famt','المبلغ',`<input type="number" id="famt" inputmode="numeric" placeholder="بالجنيه">`)}</div>
  ${field('fno','ملاحظات',`<textarea id="fno" placeholder="أي تفاصيل تانية">${E(d.notes||'')}</textarea>`)}
+ <div class="pfwrap"><span class="pfh">صور العميل — البطاقة والراوتر</span><div class="files" id="pfiles">${formFilesHTML()}</div></div>
  <div class="err" id="fErr"></div>
  <button class="btn" style="width:100%" data-act="saveclient" data-id="${c?c.id:''}">حفظ</button>`);
  setTimeout(()=>{const p=$('#fp');if(p)p.onchange=()=>{const o=p.selectedOptions[0];if(o&&o.dataset.price)$('#fr').value=o.dataset.price}},0);
@@ -335,6 +346,15 @@ const ACT={
  tfilter:v=>{S.taskFilter=v;render()},
  addclient:()=>clientForm(null),
  editclient:id=>clientForm(S.clients.get(id)),
+ pickform:(id,v,slot)=>{
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.id='pfinp';
+  document.body.appendChild(inp);const done=()=>setTimeout(()=>inp.remove(),0);
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f){done();return}
+   toast('جارٍ تجهيز الصورة…');const img=await compress(f);done();if(!img){toast('تعذر قراءة الصورة');return}
+   PEND[slot]=img;paintFormFiles();toast('الصورة جاهزة — هتتحفظ مع العميل')};
+  inp.oncancel=done;
+  inp.click();
+ },
  saveclient:id=>{
   const name=$('#fn').value.trim();if(!name){$('#fErr').textContent='اكتب اسم العميل';return}
   const d={name,mobile:$('#fm').value.trim(),landline:$('#fl').value.trim(),pkg:$('#fp').value,price:+($('#fr').value||0)||null,area:$('#fa').value.trim(),status:$('#fs').value,notes:$('#fno').value.trim()};
@@ -343,6 +363,9 @@ const ACT={
   const cid=id||uid(),item=$('#fpay').value.trim(),amt=+($('#famt').value||0);
   saveRec('client',cid,data).then(async()=>{
    if(item&&amt)await saveRec('pay',uid(),{clientId:cid,item,amount:amt,date:today(),note:'',at:Date.now(),by:S.user.id});
+   const pend={...PEND};PEND={};
+   for(const slot of Object.keys(pend)){const old=PFCID?fileSlot(PFCID,slot):null;
+    await saveRec('file',old?old.id:uid(),{clientId:cid,slot,name:slot+'.jpg',type:'image/jpeg',data:pend[slot],at:Date.now(),by:S.user.id})}
    closeSheet();if(!id){S.curClient=null;S.view='clients'}render();toast(id?'تم التعديل':'تم إضافة العميل')});
  },
  subscribe:id=>subscribeForm(S.clients.get(id)),
@@ -381,7 +404,7 @@ const ACT={
   saveRec('task',id,{...t.data,status:done?'open':'done',doneAt:done?null:Date.now(),doneBy:done?null:S.user.id}).then(()=>{if(hasSheet())closeSheet();render()});
  },
  deltask:id=>{const t=S.tasks.get(id);if(!t||!confirm('حذف المهمة؟'))return;delRec(t).then(()=>{closeSheet();render()})},
- addfile:(id,slot)=>{
+ addfile:(id,v,slot)=>{
   const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
    toast('جارٍ تجهيز الصورة…');
@@ -426,7 +449,7 @@ const ACT={
   if(pw.length<6){er.textContent='كلمة المرور 6 أحرف على الأقل';return}
   try{await api('/rest/v1/rpc/ln_set_password',{method:'POST',body:JSON.stringify({p_user:id,p_pass:pw})});closeSheet();toast('تم تغيير كلمة المرور')}catch(e){er.textContent='تعذر: '+e.message}},
  addpkg:()=>{S.cfg.pkg=[...(S.cfg.pkg||DEFPKG),{name:'باقة جديدة',price:0}];saveRec('setting','cfg',S.cfg).then(()=>render())},
- delpkg:i=>{S.cfg.pkg=(S.cfg.pkg||DEFPKG).filter((_,x)=>x!=i);saveRec('setting','cfg',S.cfg).then(()=>render())},
+ delpkg:i=>{S.cfg.pkg=(S.cfg.pkg||DEFPKG).filter((_,x)=>String(x)!==String(i));saveRec('setting','cfg',S.cfg).then(()=>render())},
  savepkg:()=>{const names=$$('[data-pk="n"]'),prices=$$('[data-pk="p"]');S.cfg.pkg=names.map((n,i)=>({name:n.value.trim(),price:+prices[i].value||0})).filter(p=>p.name);saveRec('setting','cfg',S.cfg).then(()=>{render();toast('تم حفظ الباقات')})},
  backup:async()=>{const all=await prom(tx('recs').getAll());const b=new Blob([JSON.stringify({app:'mblines',v:1,at:Date.now(),recs:all})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='MB-Lines-'+today()+'.json';a.click();toast('تم التنزيل')},
  logout:()=>logout(),
@@ -436,7 +459,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;
  const act=t.dataset.act;const fn=ACT[act];if(!fn)return;
  e.preventDefault();e.stopPropagation();
- fn(t.dataset.id,t.dataset.v,t.dataset.slot);
+ fn(t.dataset.id,t.dataset.v,t.dataset.slot,t.dataset);
 });
 document.addEventListener('change',e=>{
  if(e.target.id==='restF'&&e.target.files[0])restore(e.target.files[0]);
