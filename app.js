@@ -138,12 +138,14 @@ function vHome(){
  const td=today();
  const dueToday=ot.filter(t=>t.data.due&&t.data.due<=td);
  const income=sb.reduce((a,c)=>a+(+c.data.price||0),0);
+ const pm=paysThisMonth();const pmTotal=pm.reduce((a,p)=>a+(+p.data.amount||0),0);
+ const owed=sb.filter(c=>!paidThisMonth(c.id)).reduce((a,c)=>a+(+c.data.price||0),0);
  const upds=[...S.upds.values()].sort((a,b)=>(b.data.at||0)-(a.data.at||0)).slice(0,7);
  return `<div class="stats">
   <div class="stat s1" data-act="nav" data-v="clients"><b>${cs.length}</b><span>عميل</span><small>كل العملاء</small></div>
   <div class="stat s2" data-act="nav" data-v="subs"><b>${sb.length}</b><span>مشترك</span><small>${income?income.toLocaleString('en-US')+' ج/شهر':''}</small></div>
   <div class="stat s3" data-act="nav" data-v="tasks"><b>${ot.length}</b><span>مهمة مفتوحة</span><small>${dueToday.length} مستحقة اليوم</small></div>
-  <div class="stat s5" data-act="nav" data-v="pays"><b>${paysThisMonth().reduce((a,p)=>a+(+p.data.amount||0),0).toLocaleString('en-US')}</b><span>مدفوعات الشهر</span><small>${paysThisMonth().length} دفعة</small></div></div>
+  <div class="stat s5" data-act="nav" data-v="pays"><b>${pmTotal.toLocaleString('en-US')}</b><span>محصل الشهر</span><small>${pm.length} دفعة${owed?' · متبقي '+owed.toLocaleString('en-US')+' ج':''}</small></div></div>
  <div class="row wrap" style="margin-bottom:12px"><button class="btn" data-act="addclient">${ico('plus')} عميل جديد</button><button class="btn sec" data-act="addtask">${ico('plus')} مهمة جديدة</button></div>
  <div class="grid2"><div>
   <div class="card"><h3>مهام مستحقة</h3>${dueToday.length?dueToday.slice(0,6).map(trowTask).join(''):'<div class="empty">مفيش مهام مستحقة النهاردة</div>'}</div>
@@ -190,14 +192,16 @@ function vPays(){
  const unpaid=sb.filter(c=>!paidThisMonth(c.id)).sort((a,b)=>(+b.data.price||0)-(+a.data.price||0));
  const paid=sb.filter(c=>paidThisMonth(c.id)).sort((a,b)=>(+b.data.price||0)-(+a.data.price||0));
  const owed=unpaid.reduce((a,c)=>a+(+c.data.price||0),0);
+ const expected=sb.reduce((a,c)=>a+(+c.data.price||0),0);
  const srow=c=>{const d=c.data,p=paidThisMonth(c.id);
   return `<div class="crow" data-act="client" data-id="${c.id}"><div class="av ${p?'ok':''}">${p?ico('check'):E((d.name||'?').trim().charAt(0))}</div>
    <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${p?'b-done':'b-late'}">${p?'دفع':'لم يدفع'}</span></div>
    <div class="csub"><span dir="ltr">${E(d.mobile||'—')}</span>${d.price?`<span class="pk">${E(String(d.price))} ج</span>`:''}${p?`<span class="paidchip">✓ ${p.toLocaleString('en-US')} ج</span>`:''}</div></div>
    <div class="cend">${ico('back')}</div></div>`};
  return `<button class="btn ghost sm" data-act="nav" data-v="home" style="margin-bottom:10px">${ico('back')} الرئيسية</button>
- <div class="card subsum"><div><b>${total.toLocaleString('en-US')}</b><span>مدفوع ${monthName}</span></div><div><b>${pays.length}</b><span>دفعة</span></div></div>
- <div class="card"><h3>لسه مدفعوش (${unpaid.length})</h3>${unpaid.length?unpaid.map(srow).join(''):'<div class="empty">كل المشتركين دفعوا الشهر ده</div>'}${unpaid.length&&owed?`<div class="sm muted" style="margin-top:8px">المتوقع منهم: ${owed.toLocaleString('en-US')} ج</div>`:''}</div>
+ <div class="card subsum"><div><b>${total.toLocaleString('en-US')}</b><span>محصل ${monthName}</span></div><div><b>${pays.length}</b><span>دفعة</span></div></div>
+ <div class="card" style="padding:10px 12px"><div class="row sp"><span class="sm muted">المتوقع من المشتركين الشهر ده</span><b>${expected.toLocaleString('en-US')} ج</b></div><div class="row sp" style="margin-top:6px"><span class="sm muted">متبقي منهم</span><b style="color:var(--bad)">${owed.toLocaleString('en-US')} ج</b></div></div>
+ <div class="card"><h3>لسه مدفعوش (${unpaid.length})</h3>${unpaid.length?unpaid.map(srow).join(''):'<div class="empty">كل المشتركين دفعوا الشهر ده</div>'}</div>
  <div class="card"><h3>دفعوا الشهر ده (${paid.length})</h3>${paid.length?paid.map(srow).join(''):'<div class="empty">لسه محدش دفع</div>'}</div>
  <div class="card"><h3>الدفعات المسجلة (${pays.length})</h3>${pays.length?`<div class="paylist">${pays.map(p=>{const c=S.clients.get(p.data.clientId);return `<div class="payrow" data-act="client" data-id="${p.data.clientId}"><div><b>${E(c?c.data.name:'عميل محذوف')}</b><small>${E(p.data.item||'دفعة')} · ${fmtD(p.data.date)} · ${E(staffName(p.data.by))}</small></div><b class="amt">${(+p.data.amount||0).toLocaleString('en-US')} ج</b></div>`}).join('')}</div>`:'<div class="empty">مفيش دفعات مسجلة الشهر ده</div>'}</div>`;
 }
