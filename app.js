@@ -13,6 +13,7 @@ const IC={
  wa:'<path d="M20.5 11.5a8.5 8.5 0 0 1-12.7 7.4L3 20l1.2-4.6A8.5 8.5 0 1 1 20.5 11.5z"/><path d="M9 9.2c0 3 2.4 5.4 5.4 5.4.6 0 1.1-.5 1.1-1.1l-.1-.7-1.9-.7-.7.8a4.4 4.4 0 0 1-1.8-1.8l.8-.7-.7-1.9-.7-.1c-.6 0-1.1.5-1.1 1.1z" fill="currentColor" stroke="none"/>',
  cam:'<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.2-2h6.9l1.2 2h1.9A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/>',
  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ dl:'<path d="M12 3v11m0 0l-4.2-4.2M12 14l4.2-4.2M4.5 18.5h15"/>',
  back:'<path d="M15 5l-7 7 7 7"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -223,7 +224,8 @@ function vClient(){
  <div class="card"><h3>ملفات العميل</h3><div class="files">${slots.map(([k,l,ic])=>{const f=fileSlot(c.id,k);
   return `<div class="fslot ${f?'has':''}" data-act="${f?'viewfile':'addfile'}" data-id="${f?f.id:c.id}" data-slot="${k}">
    ${f?`<img src="${f.data.data}" alt="${l}">`:`<div class="fic">${ico(ic)}</div>`}
-   <span>${l}</span>${f?`<button class="fx" data-act="delfile" data-id="${f.id}" aria-label="حذف">✕</button>`:'<small>اضغط للتصوير أو الرفع</small>'}</div>`}).join('')}</div></div>
+   <span>${l}</span>${f?`<button class="fx" data-act="delfile" data-id="${f.id}" aria-label="حذف">✕</button><button class="fd" data-act="dlfile" data-id="${f.id}" aria-label="حفظ الصورة">${ico('dl')}</button>`:'<small>اضغط للتصوير أو الرفع</small>'}</div>`}).join('')}</div>
+ <div class="sm muted" style="margin-top:8px">${filesOf(c.id).length?'زر ⬇ على الصورة يحفظها على جهازك بالاسم والتاريخ.':'لما ترفع صورة البطاقة أو الراوتر هتقدر تحفظها على جهازك.'}</div></div>
  <div class="card"><h3>المدفوعات</h3>
   <div class="paysum"><div><small>إجمالي المدفوع</small><b>${payTotal(c.id).toLocaleString('en-US')} ج</b></div><div><small>هذا الشهر</small><b>${paidThisMonth(c.id).toLocaleString('en-US')} ج</b></div></div>
   ${paysOf(c.id).length?`<div class="paylist">${paysOf(c.id).map(p=>`<div class="payrow"><div><b>${E(p.data.item||'دفعة')}</b><small>${fmtD(p.data.date)} · ${E(staffName(p.data.by))}</small></div><div class="row" style="gap:8px"><b class="amt">${(+p.data.amount||0).toLocaleString('en-US')} ج</b><button class="x sm" data-act="delpay" data-id="${p.id}" aria-label="حذف">✕</button></div></div>`).join('')}</div>`:'<div class="empty">مفيش مدفوعات مسجلة</div>'}
@@ -330,11 +332,23 @@ function taskForm(cid){
  <div class="err" id="tErr"></div>
  <button class="btn" style="width:100%" data-act="savetask">حفظ</button>`);
 }
+const SLOTL={idf:'بطاقة وجه',idb:'بطاقة ظهر',router:'الراوتر'};
+function photoName(f,c){const who=((c&&c.data&&c.data.name)||'عميل');const lbl=SLOTL[f.data.slot]||'صورة';
+ return (who+' - '+lbl+' - '+today()+'.jpg').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()}
+function dataUrlBlob(u){const m=/^data:([^;,]+)[^,]*,(.*)$/.exec(String(u||''));if(!m)return null;
+ const bin=atob(m[2]);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:m[1]})}
+function dlPhoto(fid){
+ const f=typeof fid==='string'?S.files.get(fid):fid;if(!f||!f.data||!f.data.data){toast('الصورة مش موجودة');return}
+ const blob=dataUrlBlob(f.data.data);if(!blob){toast('تعذر تجهيز الصورة');return}
+ const nm=photoName(f,S.clients.get(f.data.clientId));
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;a.rel='noopener';
+ document.body.appendChild(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(a.href)}catch(e){}a.remove()},6000);
+ toast('بيتم حفظ الصورة على جهازك')}
 function viewFile(fid){
  const f=S.files.get(fid);if(!f)return;
  sheet(`<h2><span>${f.data.slot==='router'?'صورة الراوتر':f.data.slot==='idb'?'البطاقة — ظهر':'البطاقة — وجه'}</span><button class="x" data-act="close">✕</button></h2>
  <img src="${f.data.data}" style="width:100%;border-radius:14px" alt="">
- <div class="row wrap" style="margin-top:10px"><button class="btn bad sm" data-act="delfile" data-id="${f.id}">${ico('trash')} حذف الصورة</button><button class="btn ghost sm" data-act="close">إغلاق</button></div>`);
+ <div class="row wrap" style="margin-top:10px"><button class="btn ok sm" data-act="dlfile" data-id="${f.id}">${ico('dl')} حفظ الصورة</button><button class="btn bad sm" data-act="delfile" data-id="${f.id}">${ico('trash')} حذف الصورة</button><button class="btn ghost sm" data-act="close">إغلاق</button></div>`);
 }
 
 /* ---------- actions ---------- */
@@ -415,6 +429,7 @@ const ACT={
   inp.click();
  },
  viewfile:id=>viewFile(id),
+ dlfile:id=>dlPhoto(id),
  delfile:id=>{const f=S.files.get(id);if(!f||!confirm('حذف الصورة؟'))return;delRec(f).then(()=>{closeSheet();render();toast('تم الحذف')})},
  addstaff:async()=>{
   const name=$('#sn').value.trim(),un=$('#su').value.trim().toLowerCase(),em=$('#se').value.trim().toLowerCase(),pw=$('#sp').value;
