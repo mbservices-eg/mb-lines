@@ -120,8 +120,8 @@ function startApp(){
 }
 function render(){
  if(!S.user)return;
- const map={home:vHome,clients:vClients,subs:vSubs,tasks:vTasks,admin:vAdmin,set:vSet,client:vClient};
- const ttl={home:'الرئيسية',clients:'العملاء',subs:'المشتركين',tasks:'المهام',admin:'الإدارة',set:'الإعدادات',client:'ملف العميل'}[S.view]||'';
+ const map={home:vHome,clients:vClients,subs:vSubs,tasks:vTasks,pays:vPays,admin:vAdmin,set:vSet,client:vClient};
+ const ttl={home:'الرئيسية',clients:'العملاء',subs:'المشتركين',tasks:'المهام',pays:'مدفوعات الشهر',admin:'الإدارة',set:'الإعدادات',client:'ملف العميل'}[S.view]||'';
  const t=$('#ttl');if(t)t.textContent=ttl;
  $$('#bnav button,#sideNav button').forEach(b=>{const v=b.dataset.v;b.classList.toggle('on',v===S.view||(S.view==='client'&&v==='clients'))});
  document.body.classList.toggle('no-fab',S.view==='client'||S.view==='admin'||S.view==='set');
@@ -143,7 +143,7 @@ function vHome(){
   <div class="stat s1" data-act="nav" data-v="clients"><b>${cs.length}</b><span>عميل</span><small>كل العملاء</small></div>
   <div class="stat s2" data-act="nav" data-v="subs"><b>${sb.length}</b><span>مشترك</span><small>${income?income.toLocaleString('en-US')+' ج/شهر':''}</small></div>
   <div class="stat s3" data-act="nav" data-v="tasks"><b>${ot.length}</b><span>مهمة مفتوحة</span><small>${dueToday.length} مستحقة اليوم</small></div>
-  <div class="stat s5" data-act="nav" data-v="subs"><b>${paysThisMonth().reduce((a,p)=>a+(+p.data.amount||0),0).toLocaleString('en-US')}</b><span>مدفوعات الشهر</span><small>${paysThisMonth().length} دفعة</small></div></div>
+  <div class="stat s5" data-act="nav" data-v="pays"><b>${paysThisMonth().reduce((a,p)=>a+(+p.data.amount||0),0).toLocaleString('en-US')}</b><span>مدفوعات الشهر</span><small>${paysThisMonth().length} دفعة</small></div></div>
  <div class="row wrap" style="margin-bottom:12px"><button class="btn" data-act="addclient">${ico('plus')} عميل جديد</button><button class="btn sec" data-act="addtask">${ico('plus')} مهمة جديدة</button></div>
  <div class="grid2"><div>
   <div class="card"><h3>مهام مستحقة</h3>${dueToday.length?dueToday.slice(0,6).map(trowTask).join(''):'<div class="empty">مفيش مهام مستحقة النهاردة</div>'}</div>
@@ -181,6 +181,25 @@ function vSubs(){
   <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge b-done">${E(d.pkg||'مشترك')}</span></div>
   <div class="csub"><span dir="ltr">${E(d.mobile||'—')}</span>${d.price?`<span class="pk">${E(String(d.price))} ج</span>`:''}<span class="sm muted">من ${fmtDs(d.subAt)}</span>${paidThisMonth(c.id)?`<span class="paidchip">✓ مدفوع ${paidThisMonth(c.id)} ج</span>`:'<span class="badge b-late">لم يدفع</span>'}</div></div>
   <div class="cend">${ico('back')}</div></div>`}).join(''):'<div class="empty">لسه مفيش مشتركين. لما تسجّل عميل وتضغط «تم الاشتراك» هيظهر هنا.</div>'}`;
+}
+function vPays(){
+ const td=today(),monthName=MONTHS[+td.slice(5,7)-1]+' '+td.slice(0,4);
+ const pays=paysThisMonth().sort((a,b)=>(b.data.at||0)-(a.data.at||0));
+ const total=pays.reduce((a,p)=>a+(+p.data.amount||0),0);
+ const sb=subs();
+ const unpaid=sb.filter(c=>!paidThisMonth(c.id)).sort((a,b)=>(+b.data.price||0)-(+a.data.price||0));
+ const paid=sb.filter(c=>paidThisMonth(c.id)).sort((a,b)=>(+b.data.price||0)-(+a.data.price||0));
+ const owed=unpaid.reduce((a,c)=>a+(+c.data.price||0),0);
+ const srow=c=>{const d=c.data,p=paidThisMonth(c.id);
+  return `<div class="crow" data-act="client" data-id="${c.id}"><div class="av ${p?'ok':''}">${p?ico('check'):E((d.name||'?').trim().charAt(0))}</div>
+   <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${p?'b-done':'b-late'}">${p?'دفع':'لم يدفع'}</span></div>
+   <div class="csub"><span dir="ltr">${E(d.mobile||'—')}</span>${d.price?`<span class="pk">${E(String(d.price))} ج</span>`:''}${p?`<span class="paidchip">✓ ${p.toLocaleString('en-US')} ج</span>`:''}</div></div>
+   <div class="cend">${ico('back')}</div></div>`};
+ return `<button class="btn ghost sm" data-act="nav" data-v="home" style="margin-bottom:10px">${ico('back')} الرئيسية</button>
+ <div class="card subsum"><div><b>${total.toLocaleString('en-US')}</b><span>مدفوع ${monthName}</span></div><div><b>${pays.length}</b><span>دفعة</span></div></div>
+ <div class="card"><h3>لسه مدفعوش (${unpaid.length})</h3>${unpaid.length?unpaid.map(srow).join(''):'<div class="empty">كل المشتركين دفعوا الشهر ده</div>'}${unpaid.length&&owed?`<div class="sm muted" style="margin-top:8px">المتوقع منهم: ${owed.toLocaleString('en-US')} ج</div>`:''}</div>
+ <div class="card"><h3>دفعوا الشهر ده (${paid.length})</h3>${paid.length?paid.map(srow).join(''):'<div class="empty">لسه محدش دفع</div>'}</div>
+ <div class="card"><h3>الدفعات المسجلة (${pays.length})</h3>${pays.length?`<div class="paylist">${pays.map(p=>{const c=S.clients.get(p.data.clientId);return `<div class="payrow" data-act="client" data-id="${p.data.clientId}"><div><b>${E(c?c.data.name:'عميل محذوف')}</b><small>${E(p.data.item||'دفعة')} · ${fmtD(p.data.date)} · ${E(staffName(p.data.by))}</small></div><b class="amt">${(+p.data.amount||0).toLocaleString('en-US')} ج</b></div>`}).join('')}</div>`:'<div class="empty">مفيش دفعات مسجلة الشهر ده</div>'}</div>`;
 }
 function trowTask(t){
  const d=t.data,c=d.clientId?S.clients.get(d.clientId):null;
@@ -376,10 +395,10 @@ function ukHint(sel){
 /* ---------- actions ---------- */
 const ACT={
  close:()=>closeSheet(),
- nav:v=>{closeSheet();S.view=v;S.curClient=null;render();window.scrollTo(0,0)},
+ nav:(id,v)=>{closeSheet();S.view=v||id;S.curClient=null;render();window.scrollTo(0,0)},
  client:id=>{S.curClient=id;S.view='client';render();window.scrollTo(0,0)},
- cfilter:v=>{S.cFilter=v;render()},
- tfilter:v=>{S.taskFilter=v;render()},
+ cfilter:(id,v)=>{S.cFilter=v||id;render()},
+ tfilter:(id,v)=>{S.taskFilter=v||id;render()},
  addclient:()=>clientForm(null),
  editclient:id=>clientForm(S.clients.get(id)),
  pickform:(id,v,slot)=>{
