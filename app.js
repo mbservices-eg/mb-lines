@@ -213,7 +213,7 @@ function vClient(){
    ${d.weCancel===undefined||d.weCancel===null?'<span class="sm muted">لسه مش متحدد</span>':''}</div>
   <div class="row wrap" style="margin-top:12px">
    ${d.mobile?`<a class="btn sm ghost" href="tel:${E(d.mobile)}">${ico('phone')} اتصال</a><a class="btn sm ok" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')} واتساب</a>`:''}
-   ${d.status!=='subscribed'?`<button class="btn sm" data-act="subscribe" data-id="${c.id}">${ico('wifi')} تم الاشتراك</button>`:`<button class="btn sm ghost" data-act="unsubscribe" data-id="${c.id}">إلغاء الاشتراك</button>`}
+   ${d.status!=='subscribed'?`<button class="btn sm ghost" data-act="orangeok" data-id="${c.id}">${ico('bolt')} تم تفعيل أورنج</button><button class="btn sm" data-act="subscribe" data-id="${c.id}">${ico('wifi')} تم الاشتراك</button>`:`<button class="btn sm ghost" data-act="unsubscribe" data-id="${c.id}">إلغاء الاشتراك</button>`}
   </div>
   ${up.length?`<div class="lasttouch">${ico('clock')}<span>آخر تحديث: <b>${E(UPDK[up[0].data.kind]||'')}</b> — ${E(up[0].data.text||'')}</span><small>${E(staffName(up[0].data.by))} · ${fmtTs(up[0].data.at)}</small></div>`:'<div class="lasttouch empty2">لسه مفيش تحديث — أول ما تكتب «ايه اللي تم» هيظهر هنا مين آخر واحد لمس العميل وامتى.</div>'}</div>
  <div class="card"><h3>البيانات</h3><div class="info">
@@ -234,8 +234,9 @@ function vClient(){
   ${paysOf(c.id).length?`<div class="paylist">${paysOf(c.id).map(p=>`<div class="payrow"><div><b>${E(p.data.item||'دفعة')}</b><small>${fmtD(p.data.date)} · ${E(staffName(p.data.by))}</small></div><div class="row" style="gap:8px"><b class="amt">${(+p.data.amount||0).toLocaleString('en-US')} ج</b><button class="x sm" data-act="delpay" data-id="${p.id}" aria-label="حذف">✕</button></div></div>`).join('')}</div>`:'<div class="empty">مفيش مدفوعات مسجلة</div>'}
   <button class="btn ok sm" style="margin-top:8px" data-act="addpay" data-id="${c.id}">${ico('plus')} تسجيل دفعة</button></div>
  <div class="card"><h3>تحديث جديد</h3>
-  <div class="upform"><select id="uk">${Object.entries(UPDK).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
-  <textarea id="ut" placeholder="ايه اللي تم مع العميل؟ مثال: اتصلت بيه ووعد يرد بعد ما يشوف التغطية"></textarea>
+  <div class="upform"><select id="uk" onchange="ukHint(this)">${Object.entries(UPDK).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+  <textarea id="ut" rows="3" placeholder="ايه اللي تم مع العميل؟ مثال: اتصلت بيه ووعد يرد بعد ما يشوف التغطية"></textarea>
+  <div class="ukhint" id="ukh"></div>
   <button class="btn" data-act="addupdate" data-id="${c.id}">${ico('plus')} حفظ التحديث</button></div></div>
  <div class="card"><h3>سجل التحديثات (${up.length})</h3>${up.length?`<div class="hist">${up.map(u=>`<div><b>${E(UPDK[u.data.kind]||'')}</b> ${E(u.data.text||'')}<small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div>`).join('')}</div>`:'<div class="empty">لسه مفيش تحديثات على العميل ده</div>'}</div>
  <div class="card"><h3>مهام العميل</h3>${ts.length?ts.map(trowTask).join(''):'<div class="empty">مفيش مهام</div>'}<button class="btn sec sm" style="margin-top:8px" data-act="addtask" data-id="${c.id}">${ico('plus')} مهمة للعميل</button></div>`;
@@ -354,6 +355,24 @@ function viewFile(fid){
  <div class="row wrap" style="margin-top:10px"><button class="btn ok sm" data-act="dlfile" data-id="${f.id}">${ico('dl')} حفظ الصورة</button><button class="btn bad sm" data-act="delfile" data-id="${f.id}">${ico('trash')} حذف الصورة</button><button class="btn ghost sm" data-act="close">إغلاق</button></div>`);
 }
 
+/* ---------- orange activation / subscribe helper ---------- */
+async function markSubscribed(cid){
+ const c=S.clients.get(cid);if(!c)return false;
+ if(c.data.status==='subscribed')return false;
+ await saveRec('client',cid,{...c.data,status:'subscribed',subAt:c.data.subAt||today()});
+ return true;
+}
+function ukHint(sel){
+ const v=sel?sel.value:'';const ta=$('#ut'),h=$('#ukh');
+ const PH={offer:'اكتب العرض اللي نزلته: مثال: عرض 70 جيجا بـ 450 ج بدل 500 أول 3 شهور',
+  orange:'تفاصيل التفعيل لو عايز: رقم الخط على أورنج، تاريخ التفعيل…'};
+ if(ta)ta.placeholder=PH[v]||'ايه اللي تم مع العميل؟ مثال: اتصلت بيه ووعد يرد بعد ما يشوف التغطية';
+ if(!h)return;
+ if(v==='orange'){h.className='ukhint on';h.textContent='حفظ التحديث ده هينقل العميل تلقائي لقسم المشتركين.'}
+ else if(v==='offer'){h.className='ukhint on';h.textContent='العرض هيتسجل في سجل العميل وفي آخر تحديث — اكتب تفاصيله تحت.'}
+ else {h.className='ukhint';h.textContent=''}
+}
+
 /* ---------- actions ---------- */
 const ACT={
  close:()=>closeSheet(),
@@ -392,8 +411,20 @@ const ACT={
  },
  unsubscribe:id=>{const c=S.clients.get(id);if(!confirm('إرجاع العميل لغير مشترك؟'))return;saveRec('client',id,{...c.data,status:'contacted',subAt:null}).then(()=>{render();toast('تم')})},
  addupdate:id=>{
-  const tx=$('#ut').value.trim();if(!tx){toast('اكتب التحديث الأول');return}
-  saveRec('upd',uid(),{clientId:id,kind:$('#uk').value,text:tx,at:Date.now(),by:S.user.id}).then(()=>{render();toast('تم حفظ التحديث')});
+  const kind=$('#uk').value;let tx=$('#ut').value.trim();
+  if(!tx&&kind!=='orange'){toast('اكتب التحديث الأول');return}
+  if(!tx)tx='الخط اتنقل على أورنج';
+  saveRec('upd',uid(),{clientId:id,kind,text:tx,at:Date.now(),by:S.user.id}).then(async()=>{
+   if(kind==='orange'){const moved=await markSubscribed(id);toast(moved?'اتسجل — والعميل بقى مشترك':'اتسجل')}
+   else toast('تم حفظ التحديث');
+   render();
+  });
+ },
+ orangeok:id=>{
+  const c=S.clients.get(id);if(!c)return;
+  if(c.data.status==='subscribed')return;
+  saveRec('upd',uid(),{clientId:id,kind:'orange',text:'الخط اتنقل على أورنج',at:Date.now(),by:S.user.id})
+   .then(()=>markSubscribed(id)).then(()=>{render();toast('تم تفعيل أورنج — العميل بقى مشترك')});
  },
  addpay:id=>payForm(id),
  savepay:id=>{

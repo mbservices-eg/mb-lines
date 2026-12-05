@@ -20,7 +20,7 @@ const waNum=p=>{let n=String(p||'').replace(/\D/g,'');if(!n)return '';if(n.start
 
 /* ---------- lookups ---------- */
 const STATUS={new:['جديد','b-new'],contacted:['تم التواصل','b-doing'],interested:['مهتم','b-paused'],switching:['قيد التحويل','b-paused'],subscribed:['مشترك','b-done'],refused:['رفض','b-late']};
-const UPDK={call:'مكالمة',visit:'زيارة',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',we_cancel:'إلغاء وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
+const UPDK={call:'مكالمة',visit:'زيارة',offer:'نزله عرض',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',we_cancel:'إلغاء وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
 const DEFPKG=[{name:'باقة 70',price:450},{name:'باقة 140',price:550},{name:'باقة 240',price:750}];
 
 /* ---------- storage ---------- */
