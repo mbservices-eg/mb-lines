@@ -157,7 +157,7 @@ function crow(c){
  const last=updsOf(c.id)[0];
  return `<div class="crow" data-act="client" data-id="${c.id}">
   <div class="av">${E((d.name||'?').trim().charAt(0))}</div>
-  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span></div>
+  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span>${d.weCancel===true?'<span class="badge b-done">ملغي من وى</span>':''}</div>
    <div class="csub">${d.pkg?`<span class="pk">${E(d.pkg)}</span>`:''}<span dir="ltr">${E(d.mobile||'—')}</span>${d.landline?`<span class="sm muted" dir="ltr">أرضي ${E(d.landline)}</span>`:''}</div>
    ${last?`<div class="clast">${ico('clock')}<span>${E(UPDK[last.data.kind]||'')} · ${E(last.data.text||'')} — ${E(staffName(last.data.by))} · ${fmtTs(last.data.at)}</span></div>`:''}</div>
   <div class="cend">${ico('back')}</div></div>`;
@@ -208,6 +208,9 @@ function vClient(){
  return `<button class="btn ghost sm" data-act="nav" data-v="clients" style="margin-bottom:10px">${ico('back')} العملاء</button>
  <div class="card clihead"><div class="row sp"><div class="row"><div class="av big">${E((d.name||'?').charAt(0))}</div><div><h2>${E(d.name)}</h2><span class="badge ${st[1]}">${st[0]}</span>${d.pkg?` <span class="badge">${E(d.pkg)}</span>`:''}</div></div>
   <button class="btn sec sm" data-act="editclient" data-id="${c.id}" aria-label="تعديل">${ico('edit')}</button></div>
+  <div class="webar"><span class="welbl">إلغاء من الشركة (وى)؟</span>
+   <div class="weseg"><button class="onyes ${d.weCancel===true?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="1">نعم، اتلغى</button><button class="ono ${d.weCancel===false?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="0">لا، لسه</button></div>
+   ${d.weCancel===undefined||d.weCancel===null?'<span class="sm muted">لسه مش متحدد</span>':''}</div>
   <div class="row wrap" style="margin-top:12px">
    ${d.mobile?`<a class="btn sm ghost" href="tel:${E(d.mobile)}">${ico('phone')} اتصال</a><a class="btn sm ok" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')} واتساب</a>`:''}
    ${d.status!=='subscribed'?`<button class="btn sm" data-act="subscribe" data-id="${c.id}">${ico('wifi')} تم الاشتراك</button>`:`<button class="btn sm ghost" data-act="unsubscribe" data-id="${c.id}">إلغاء الاشتراك</button>`}
@@ -430,6 +433,9 @@ const ACT={
  },
  viewfile:id=>viewFile(id),
  dlfile:id=>dlPhoto(id),
+ wecancel:(id,v)=>{const c=S.clients.get(id);if(!c)return;const val=v==='1'?true:false;
+  if(c.data.weCancel===val)return;
+  saveRec('client',id,{...c.data,weCancel:val}).then(()=>saveRec('upd',uid(),{clientId:id,kind:'we_cancel',text:val?'العميل أكد إنه ألغى من وى':'لسه شغال على وى',at:Date.now(),by:S.user.id})).then(()=>{render();toast(val?'اتسجل: اتلغى من وى':'اتسجل: لسه على وى')})},
  delfile:id=>{const f=S.files.get(id);if(!f||!confirm('حذف الصورة؟'))return;delRec(f).then(()=>{closeSheet();render();toast('تم الحذف')})},
  addstaff:async()=>{
   const name=$('#sn').value.trim(),un=$('#su').value.trim().toLowerCase(),em=$('#se').value.trim().toLowerCase(),pw=$('#sp').value;
