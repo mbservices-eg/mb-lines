@@ -21,11 +21,12 @@ const waNum=p=>{let n=String(p||'').replace(/\D/g,'');if(!n)return '';if(n.start
 /* ---------- lookups ---------- */
 const STATUS={new:['جديد','b-new'],contacted:['تم التواصل','b-doing'],interested:['مهتم','b-paused'],switching:['قيد التحويل','b-paused'],subscribed:['مشترك','b-done'],refused:['رفض','b-late']};
 const UPDK={call:'مكالمة',visit:'زيارة',offer:'نزله عرض',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',we_cancel:'إلغاء وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
-const DEFPKG=[{name:'باقة 70',price:450},{name:'باقة 140',price:550},{name:'باقة 240',price:750}];
+const DEFPKG=[{name:'200 جيجا',price:211},{name:'250 جيجا',price:252},{name:'300 جيجا',price:294},{name:'500 جيجا',price:422},{name:'750 جيجا',price:591}];
 
 /* ---------- storage ---------- */
 let DB=null;
-const S={user:null,mode:'local',clients:new Map(),tasks:new Map(),files:new Map(),upds:new Map(),pays:new Map(),profiles:[],set:{},cfg:{pkg:DEFPKG,center:'مركز إم بي للخدمات الإلكترونية'},view:'home',sync:'idle',lastSync:0,last:0,clientQ:'',cFilter:'all',taskFilter:'open',curClient:null,dirtyRender:false};
+const PKGV='orange-dec26-a';
+const S={user:null,mode:'local',clients:new Map(),tasks:new Map(),files:new Map(),upds:new Map(),pays:new Map(),profiles:[],set:{},cfg:{pkg:DEFPKG,pkgv:PKGV,center:'مركز إم بي للخدمات الإلكترونية',phone:'01286500130'},view:'home',sync:'idle',lastSync:0,last:0,clientQ:'',cFilter:'all',taskFilter:'open',curClient:null,dirtyRender:false};
 const MEM=/[?&]mem=1/.test(location.search);const MDB={recs:new Map(),meta:new Map()};
 function openDB(name){if(MEM)return Promise.resolve({});return new Promise((res,rej)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{const d=r.result;const s=d.createObjectStore('recs',{keyPath:'id'});s.createIndex('kind','kind');d.createObjectStore('meta',{keyPath:'k'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 const tx=(st,mode='readonly')=>DB.transaction(st,mode).objectStore(st);
@@ -51,6 +52,7 @@ async function loadAll(){
  for(const r of await dbKind('pay'))if(!r.deleted)S.pays.set(r.id,r);
  {const st=await dbGet('appset');S.set=(st&&!st.deleted)?(st.data||{}):{}}
  {const c=await dbGet('cfg');if(c&&c.data)Object.assign(S.cfg,c.data)}
+ if(S.cfg.pkgv!==PKGV){S.cfg.pkg=DEFPKG.map(p=>({...p}));S.cfg.phone='01286500130';S.cfg.pkgv=PKGV}
  S.profiles=(await metaGet('profiles'))||[];S.lastSync=(await metaGet('lastSync'))||0;S.last=(await metaGet('last'))||0;
 }
 /* ---------- records ---------- */

@@ -72,6 +72,11 @@ function showWait(msg){
 }
 async function resolveLogin(v){v=String(v||'').trim();if(!v||v.includes('@'))return v.toLowerCase();
  try{const r=await fetch(CFG.url+'/rest/v1/rpc/ln_login_email',{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify({p_user:v})});if(!r.ok)return '';const j=await r.json();return typeof j==='string'?j.toLowerCase():''}catch(e){return ''}}
+function contactPhone(){return String((S.cfg&&S.cfg.phone)||'01286500130').trim()}
+function contactHTML(){
+ const ph=contactPhone();if(!ph)return '';
+ return `<div class="contact"><a class="btn ok sm" href="https://wa.me/${E(waNum(ph))}" target="_blank" rel="noopener">${ico('wa')} واتساب ${E(ph)}</a><a class="btn ghost sm" href="tel:${E(ph)}">${ico('phone')} اتصال</a></div>`;
+}
 function showLogin(err){
  $('#app').innerHTML=`<div class="login"><div class="box"><img src="${logoSrc()}" alt=""><h1>MB Lines</h1><p>خطوط الإنترنت — العملاء والمهام<br>${E((S.set&&S.set.center)||'مركز إم بي للخدمات الإلكترونية')}</p>
  <label class="f"><span>البريد الإلكتروني أو اسم الدخول</span><input type="text" id="lEmail" autocomplete="username" dir="ltr" placeholder="you@example.com"></label>
@@ -79,6 +84,7 @@ function showLogin(err){
  <div class="err" id="lErr">${E(err||'')}</div>
  <button class="btn" style="width:100%" id="lGo">دخول</button>
  <button class="btn ghost" style="width:100%;margin-top:8px" id="lLocal">متابعة على هذا الجهاز فقط (بدون حساب)</button>
+ ${contactHTML()}
  <p class="sm muted" style="margin-top:12px">بياناتك خاصة: لا يراها إلا الحسابات المصرّح لها من المدير.</p></div></div>`;
  $('#lLocal').onclick=()=>{localStorage.setItem('mbl_local','1');boot()};
  const go=async()=>{const em=$('#lEmail').value.trim(),pw=$('#lPass').value,er=$('#lErr');er.textContent='';
@@ -160,7 +166,7 @@ function crow(c){
  return `<div class="crow" data-act="client" data-id="${c.id}">
   <div class="av">${E((d.name||'?').trim().charAt(0))}</div>
   <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span>${d.weCancel===true?'<span class="badge b-done">ملغي من وى</span>':''}</div>
-   <div class="csub">${d.pkg?`<span class="pk">${E(d.pkg)}</span>`:''}<span dir="ltr">${E(d.mobile||'—')}</span>${d.landline?`<span class="sm muted" dir="ltr">أرضي ${E(d.landline)}</span>`:''}</div>
+   <div class="csub">${d.pkg?`<span class="pk">${E(d.pkg)}${d.price?' · '+E(String(d.price))+' ج':''}</span>`:''}${d.mobile?`<a class="cph" href="tel:${E(d.mobile)}" dir="ltr">${E(d.mobile)}</a><a class="cwa" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener" aria-label="واتساب">${ico('wa')}</a>`:'<span dir="ltr">—</span>'}${d.landline?`<a class="cph muted2" href="tel:${E(d.landline)}" dir="ltr">أرضي ${E(d.landline)}</a>`:''}</div>
    ${last?`<div class="clast">${ico('clock')}<span>${E(UPDK[last.data.kind]||'')} · ${E(last.data.text||'')} — ${E(staffName(last.data.by))} · ${fmtTs(last.data.at)}</span></div>`:''}</div>
   <div class="cend">${ico('back')}</div></div>`;
 }
@@ -180,7 +186,7 @@ function vSubs(){
  const income=list.reduce((a,c)=>a+(+c.data.price||0),0);
  return `<div class="card subsum"><div><b>${list.length}</b><span>مشترك</span></div><div><b>${income.toLocaleString('en-US')}</b><span>جنيه / شهر</span></div></div>
  ${list.length?list.map(c=>{const d=c.data;return `<div class="crow" data-act="client" data-id="${c.id}"><div class="av ok">${ico('wifi')}</div>
-  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge b-done">${E(d.pkg||'مشترك')}</span></div>
+  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge b-done">${E(d.pkg||'مشترك')}${d.price?' · '+E(String(d.price))+' ج':''}</span></div>
   <div class="csub"><span dir="ltr">${E(d.mobile||'—')}</span>${d.price?`<span class="pk">${E(String(d.price))} ج</span>`:''}<span class="sm muted">من ${fmtDs(d.subAt)}</span>${paidThisMonth(c.id)?`<span class="paidchip">✓ مدفوع ${paidThisMonth(c.id)} ج</span>`:'<span class="badge b-late">لم يدفع</span>'}</div></div>
   <div class="cend">${ico('back')}</div></div>`}).join(''):'<div class="empty">لسه مفيش مشتركين. لما تسجّل عميل وتضغط «تم الاشتراك» هيظهر هنا.</div>'}`;
 }
@@ -229,7 +235,7 @@ function vClient(){
  const up=updsOf(c.id),ts=tasksOf(c.id).filter(t=>t.data.status!=='done');
  const slots=[['idf','بطاقة — وجه','card'],['idb','بطاقة — ظهر','card'],['router','الراوتر','router']];
  return `<button class="btn ghost sm" data-act="nav" data-v="clients" style="margin-bottom:10px">${ico('back')} العملاء</button>
- <div class="card clihead"><div class="row sp"><div class="row"><div class="av big">${E((d.name||'?').charAt(0))}</div><div><h2>${E(d.name)}</h2><span class="badge ${st[1]}">${st[0]}</span>${d.pkg?` <span class="badge">${E(d.pkg)}</span>`:''}</div></div>
+ <div class="card clihead"><div class="row sp"><div class="row"><div class="av big">${E((d.name||'?').charAt(0))}</div><div><h2>${E(d.name)}</h2><span class="badge ${st[1]}">${st[0]}</span>${d.pkg?` <span class="badge">${E(d.pkg)}${d.price?' · '+E(String(d.price))+' ج':''}</span>`:''}</div></div>
   <button class="btn sec sm" data-act="editclient" data-id="${c.id}" aria-label="تعديل">${ico('edit')}</button></div>
   <div class="webar"><span class="welbl">إلغاء من الشركة (وى)؟</span>
    <div class="weseg"><button class="onyes ${d.weCancel===true?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="1">نعم، اتلغى</button><button class="ono ${d.weCancel===false?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="0">لا، لسه</button></div>
@@ -268,8 +274,9 @@ function vAdmin(){
  const ps=S.profiles||[];
  const pend=ps.filter(p=>!p.approved);
  const pk=(S.cfg.pkg||DEFPKG);
- return `<div class="card"><h3>اسم المركز</h3><div class="row"><input type="text" id="cname" value="${E(S.cfg.center||'')}" style="flex:1;min-width:0"><button class="btn sm" data-act="savecenter">حفظ</button></div>
-  <p class="sm muted" style="margin:8px 0 0">بيظهر في صفحة الدخول.</p></div>
+ return `<div class="card"><h3>اسم المركز ورقم التواصل</h3><div class="row"><input type="text" id="cname" value="${E(S.cfg.center||'')}" style="flex:1;min-width:0"></div>
+  <div class="row" style="margin-top:8px"><input type="tel" id="cphone" dir="ltr" value="${E(contactPhone())}" placeholder="01xxxxxxxxx" style="flex:1;min-width:0"><button class="btn sm" data-act="savecenter">حفظ</button></div>
+  <p class="sm muted" style="margin:8px 0 0">الاسم والرقم بيظهروا في صفحة الدخول، والرقم بيفتح واتساب على طول.</p></div>
  <div class="card"><h3>إضافة موظف</h3>
   <div class="fg"><label class="f"><span>الاسم</span><input type="text" id="sn" placeholder="مثال: شهد"></label>
   <label class="f"><span>اسم الدخول</span><input type="text" id="su" dir="ltr" placeholder="shahd"></label>
@@ -279,7 +286,7 @@ function vAdmin(){
   <p class="sm muted" style="margin:8px 0 0">الموظف يدخل باسم الدخول أو البريد، ويشوف نفس العملاء والمهام.</p></div>
  ${pend.length?`<div class="card"><h3>في انتظار الموافقة</h3>${pend.map(p=>`<div class="prow"><b>${E(p.name||p.email)}</b><span class="sm muted" dir="ltr">${E(p.email)}</span><button class="btn sm ok" data-act="approve" data-id="${p.id}">موافقة</button></div>`).join('')}</div>`:''}
  <div class="card"><h3>الحسابات (${ps.length})</h3>${ps.map(p=>`<div class="prow"><div style="min-width:0"><b>${E(p.name||p.email)}</b>${p.role==='admin'?' <span class="badge">مدير</span>':''}<div class="sm muted" dir="ltr">${E([p.username,p.email].filter(Boolean).join(' · '))}</div></div><div class="row" style="gap:6px;flex:none">${p.role!=='admin'?`<button class="btn sm ghost" data-act="toggstaff" data-id="${p.id}">${p.approved?'إيقاف':'تفعيل'}</button><button class="btn sm sec" data-act="passreset" data-id="${p.id}">كلمة المرور</button>`:'<span class="badge b-done">مفعّل</span>'}</div></div>`).join('')||'<div class="empty">مفيش حسابات</div>'}</div>
- <div class="card"><h3>الباقات والأسعار</h3><div id="pkgList">${pk.map((p,i)=>`<div class="row" style="margin-bottom:8px"><input type="text" data-pk="n" data-i="${i}" value="${E(p.name)}" style="min-width:0"><input type="number" data-pk="p" data-i="${i}" value="${E(String(p.price))}" style="max-width:110px"><button class="btn sm bad" data-act="delpkg" data-id="${i}">✕</button></div>`).join('')}</div>
+ <div class="card"><h3>الباقات والأسعار</h3><div id="pkgList">${pk.map((p,i)=>`<div class="row" style="margin-bottom:8px"><input type="text" data-pk="n" data-i="${i}" value="${E(p.name)}" style="min-width:0;font-size:13.5px"><input type="number" data-pk="p" data-i="${i}" value="${E(String(p.price))}" style="max-width:76px"><button class="btn sm bad" data-act="delpkg" data-id="${i}">✕</button></div>`).join('')}</div>
   <button class="btn sec sm" data-act="addpkg">${ico('plus')} باقة</button> <button class="btn sm" data-act="savepkg">حفظ الباقات</button></div>
  <div class="card"><h3>تغيير كلمة المرور بتاعتي</h3>
   <div class="fg"><label class="f"><span>كلمة المرور الجديدة</span><input type="password" id="cp1" dir="ltr"></label>
@@ -310,17 +317,21 @@ function formFilesHTML(){
    ${src?`<img src="${src}" alt="${l}">`:`<div class="fic">${ico(ic)}</div>`}
    <span>${l}</span>${src?'':'<small>اضغط للتصوير أو الرفع</small>'}</div>`}).join('')}
 function paintFormFiles(){const el=$('#pfiles');if(el)el.innerHTML=formFilesHTML()}
+function pkgIndex(pk,d){if(!d||!d.pkg)return -1;let i=pk.findIndex(x=>x.name===d.pkg&&(!d.price||+x.price===+d.price));if(i<0)i=pk.findIndex(x=>x.name===d.pkg);return i}
+function pkgOptions(pk,d){const si=pkgIndex(pk,d);return `<option value="">— بدون —</option>`+pk.map((p,i)=>`<option value="${i}" data-name="${E(p.name)}" data-price="${p.price}" ${i===si?'selected':''}>${E(p.name)} — ${p.price} ج${p.old?' (باقة قديمة)':''}</option>`).join('')}
+function pkgPick(sel){const el=$(sel);const o=el&&el.selectedOptions[0];return (o&&o.dataset.name)?{pkg:o.dataset.name,price:+o.dataset.price||0}:{pkg:'',price:0}}
 function clientForm(c){
  const d=c?c.data:{};PEND={};PFCID=c?c.id:'';
- const pk=(S.cfg.pkg||DEFPKG);
+ const pk0=(S.cfg.pkg||DEFPKG);
+ const pk=(d.pkg&&!pk0.some(x=>x.name===d.pkg))?[...pk0,{name:d.pkg,price:+d.price||0,old:1}]:pk0;
  sheet(`<h2><span>${c?'تعديل بيانات العميل':'عميل جديد'}</span><button class="x" data-act="close">✕</button></h2>
  ${field('fn','الاسم *',`<input type="text" id="fn" value="${E(d.name||'')}" placeholder="اسم العميل">`)}
  <div class="fg">${field('fm','رقم الموبايل',`<input type="tel" id="fm" dir="ltr" inputmode="tel" value="${E(d.mobile||'')}" placeholder="01xxxxxxxxx">`)}
  ${field('fl','رقم الأرضي',`<input type="tel" id="fl" dir="ltr" inputmode="tel" value="${E(d.landline||'')}" placeholder="02xxxxxxxx">`)}
- ${field('fp','الباقة',`<select id="fp"><option value="">— بدون —</option>${pk.map(p=>`<option value="${E(p.name)}" data-price="${p.price}" ${d.pkg===p.name?'selected':''}>${E(p.name)} — ${p.price} ج</option>`).join('')}</select>`)}
+ ${field('fp','الباقة',`<select id="fp">${pkgOptions(pk,d)}</select>`,'full')}
  ${field('fr','السعر',`<input type="number" id="fr" value="${E(String(d.price||''))}" placeholder="بالجنيه">`)}
- ${field('fa','المنطقة / العنوان',`<input type="text" id="fa" value="${E(d.area||'')}" placeholder="برشوم الكبرى...">`)}
  ${field('fs','الحالة',`<select id="fs">${Object.entries(STATUS).filter(([k])=>k!=='subscribed').map(([k,v])=>`<option value="${k}" ${d.status===k?'selected':''}>${v[0]}</option>`).join('')}</select>`)}
+ ${field('fa','المنطقة / العنوان',`<input type="text" id="fa" value="${E(d.area||'')}" placeholder="برشوم الكبرى...">`,'full')}
  </div>
  <div class="fg">${field('fpay','المدفوع — البند',`<input type="text" id="fpay" list="fItems" value="" placeholder="اشتراك شهري / تركيب / راوتر"><datalist id="fItems"><option value="اشتراك شهري"><option value="تركيب"><option value="راوتر"><option value="تجديد"></datalist>`)}
  ${field('famt','المبلغ',`<input type="number" id="famt" inputmode="numeric" placeholder="بالجنيه">`)}</div>
@@ -331,10 +342,12 @@ function clientForm(c){
  setTimeout(()=>{const p=$('#fp');if(p)p.onchange=()=>{const o=p.selectedOptions[0];if(o&&o.dataset.price)$('#fr').value=o.dataset.price}},0);
 }
 function subscribeForm(c){
- const d=c.data,pk=(S.cfg.pkg||DEFPKG);
+ const d=c.data;
+ const pk0=(S.cfg.pkg||DEFPKG);
+ const pk=(d.pkg&&!pk0.some(x=>x.name===d.pkg))?[...pk0,{name:d.pkg,price:+d.price||0,old:1}]:pk0;
  sheet(`<h2><span>تم الاشتراك</span><button class="x" data-act="close">✕</button></h2>
  <p class="sm muted" style="margin-top:-6px">${E(d.name)} هيتنقل لقسم المشتركين.</p>
- ${field('sPkg','الباقة',`<select id="sPkg"><option value="">— بدون —</option>${pk.map(p=>`<option value="${E(p.name)}" data-price="${p.price}" ${d.pkg===p.name?'selected':''}>${E(p.name)} — ${p.price} ج</option>`).join('')}</select>`)}
+ ${field('sPkg','الباقة',`<select id="sPkg">${pkgOptions(pk,d)}</select>`)}
  <div class="fg">${field('sPrice','السعر الشهري',`<input type="number" id="sPrice" value="${E(String(d.price||''))}">`)}${field('sDate','تاريخ الاشتراك',`<input type="date" id="sDate" value="${today()}">`)}</div>
  <button class="btn ok" style="width:100%" data-act="dosub" data-id="${c.id}">${ico('check')} تأكيد الاشتراك</button>`);
  setTimeout(()=>{const p=$('#sPkg');if(p)p.onchange=()=>{const o=p.selectedOptions[0];if(o&&o.dataset.price)$('#sPrice').value=o.dataset.price}},0);
@@ -416,7 +429,7 @@ const ACT={
  },
  saveclient:id=>{
   const name=$('#fn').value.trim();if(!name){$('#fErr').textContent='اكتب اسم العميل';return}
-  const d={name,mobile:$('#fm').value.trim(),landline:$('#fl').value.trim(),pkg:$('#fp').value,price:+($('#fr').value||0)||null,area:$('#fa').value.trim(),status:$('#fs').value,notes:$('#fno').value.trim()};
+  const d={name,mobile:$('#fm').value.trim(),landline:$('#fl').value.trim(),pkg:pkgPick('#fp').pkg,price:+($('#fr').value||0)||null,area:$('#fa').value.trim(),status:$('#fs').value,notes:$('#fno').value.trim()};
   const old=id?S.clients.get(id):null;
   const data={...(old?old.data:{}),...d,createdAt:(old?old.data.createdAt:Date.now())};
   const cid=id||uid(),item=$('#fpay').value.trim(),amt=+($('#famt').value||0);
@@ -429,7 +442,7 @@ const ACT={
  },
  subscribe:id=>subscribeForm(S.clients.get(id)),
  dosub:id=>{
-  const c=S.clients.get(id);const data={...c.data,pkg:$('#sPkg').value||c.data.pkg,price:+($('#sPrice').value||0)||null,status:'subscribed',subAt:$('#sDate').value||today()};
+  const c=S.clients.get(id);const data={...c.data,pkg:pkgPick('#sPkg').pkg||c.data.pkg,price:+($('#sPrice').value||0)||null,status:'subscribed',subAt:$('#sDate').value||today()};
   saveRec('client',id,data).then(()=>saveRec('upd',uid(),{clientId:id,kind:'activate',text:'تم الاشتراك'+(data.pkg?' — '+data.pkg:''),at:Date.now(),by:S.user.id})).then(()=>{closeSheet();render();toast('تم نقله للمشتركين')});
  },
  unsubscribe:id=>{const c=S.clients.get(id);if(!confirm('إرجاع العميل لغير مشترك؟'))return;saveRec('client',id,{...c.data,status:'contacted',subAt:null}).then(()=>{render();toast('تم')})},
@@ -507,7 +520,7 @@ const ACT={
  },
  approve:async id=>{try{await api('/rest/v1/ln_profiles?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({approved:true})});S.profiles=S.profiles.map(p=>p.id===id?{...p,approved:true}:p);await metaSet('profiles',S.profiles);render();toast('تمت الموافقة')}catch(e){toast('تعذر: '+e.message)}},
  savename:()=>{const n=$('#mn').value.trim();if(!n)return;S.user.name=n;metaSet('profile',{role:S.user.role,approved:S.user.approved,name:n,username:S.user.username||''});if(S.mode==='cloud')api('/rest/v1/ln_profiles?id=eq.'+S.user.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({name:n})}).catch(()=>{});startApp();toast('تم')},
- savecenter:()=>{const n=$('#cname').value.trim();if(!n)return;S.cfg.center=n;saveRec('setting','cfg',S.cfg).then(()=>toast('تم حفظ اسم المركز'))},
+ savecenter:()=>{const n=$('#cname').value.trim();const ph=$('#cphone')?$('#cphone').value.trim():'';if(!n)return;S.cfg.center=n;if(ph)S.cfg.phone=ph;saveRec('setting','cfg',S.cfg).then(()=>{render();toast('تم الحفظ')})},
  chpass:async()=>{const a=$('#cp1').value,b=$('#cp2').value,er=$('#cpErr');er.textContent='';
   if(a.length<6){er.textContent='كلمة المرور 6 أحرف على الأقل';return}
   if(a!==b){er.textContent='التأكيد غير مطابق';return}
@@ -530,6 +543,7 @@ const ACT={
  logout:()=>logout(),
  sync:()=>{sync();toast('جارٍ المزامنة')}
 };
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"],a[href^="https://wa.me"]');if(a)e.stopPropagation()},true);
 document.addEventListener('click',e=>{
  const t=e.target.closest('[data-act]');if(!t)return;
  const act=t.dataset.act;const fn=ACT[act];if(!fn)return;
