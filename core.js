@@ -20,13 +20,16 @@ const waNum=p=>{let n=String(p||'').replace(/\D/g,'');if(!n)return '';if(n.start
 
 /* ---------- lookups ---------- */
 const STATUS={new:['جديد','b-new'],contacted:['تم التواصل','b-doing'],interested:['مهتم','b-paused'],switching:['قيد التحويل','b-paused'],subscribed:['مشترك','b-done'],refused:['رفض','b-late']};
-const UPDK={call:'مكالمة',visit:'زيارة',offer:'نزله عرض',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',we_cancel:'إلغاء وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى'};
+const UPDK={call:'مكالمة',visit:'زيارة',offer:'نزله عرض',docs:'ورق ومستندات',transfer:'طلب تحويل',we_ok:'موافقة وى',we_cancel:'إلغاء وى',transferred:'تم التحويل',orange:'تفعيل أورنج',install:'تركيب',activate:'تفعيل',pay:'دفع',note:'ملاحظة',other:'أخرى',
+ edit:'تعديل بيانات',newclient:'عميل جديد',cancel_offer:'نزل العرض',cancel_wait:'في انتظار الإلغاء',cancel_code:'في انتظار كود الإلغاء',cancel_done:'تم الإلغاء'};
+/* اللي بيتعرض في قائمة «تحديث جديد» بس — مراحل الإلغاء بتتسجل من مسار الإلغاء نفسه */
+const PICKK=Object.keys(UPDK).filter(k=>k.indexOf('cancel_')!==0&&k!=='edit'&&k!=='newclient');
 const DEFPKG=[{name:'200 جيجا',price:211},{name:'250 جيجا',price:252},{name:'300 جيجا',price:294},{name:'500 جيجا',price:422},{name:'750 جيجا',price:591}];
 
 /* ---------- storage ---------- */
 let DB=null;
 const PKGV='orange-dec26-a';
-const S={user:null,mode:'local',clients:new Map(),tasks:new Map(),files:new Map(),upds:new Map(),pays:new Map(),profiles:[],set:{},cfg:{pkg:DEFPKG,pkgv:PKGV,center:'مركز إم بي للخدمات الإلكترونية',phone:'01286500130'},view:'home',sync:'idle',lastSync:0,last:0,clientQ:'',cFilter:'all',taskFilter:'open',curClient:null,dirtyRender:false};
+const S={user:null,mode:'local',clients:new Map(),tasks:new Map(),files:new Map(),upds:new Map(),pays:new Map(),profiles:[],set:{},cfg:{pkg:DEFPKG,pkgv:PKGV,center:'مركز إم بي للخدمات الإلكترونية',phone:'01286500130'},view:'home',sync:'idle',lastSync:0,last:0,clientQ:'',cFilter:'all',taskFilter:'open',curClient:null,dirtyRender:false,notifSeen:0};
 const MEM=/[?&]mem=1/.test(location.search);const MDB={recs:new Map(),meta:new Map()};
 function openDB(name){if(MEM)return Promise.resolve({});return new Promise((res,rej)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{const d=r.result;const s=d.createObjectStore('recs',{keyPath:'id'});s.createIndex('kind','kind');d.createObjectStore('meta',{keyPath:'k'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 const tx=(st,mode='readonly')=>DB.transaction(st,mode).objectStore(st);
@@ -54,6 +57,7 @@ async function loadAll(){
  {const c=await dbGet('cfg');if(c&&c.data)Object.assign(S.cfg,c.data)}
  if(S.cfg.pkgv!==PKGV){S.cfg.pkg=DEFPKG.map(p=>({...p}));S.cfg.phone='01286500130';S.cfg.pkgv=PKGV}
  S.profiles=(await metaGet('profiles'))||[];S.lastSync=(await metaGet('lastSync'))||0;S.last=(await metaGet('last'))||0;
+ {const ns=await metaGet('notif:'+(S.user?S.user.id:'local'));S.notifSeen=(ns===undefined||ns===null)?Date.now():ns}
 }
 /* ---------- records ---------- */
 async function saveRec(kind,id,data,extra={}){

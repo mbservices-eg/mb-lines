@@ -1,4 +1,4 @@
-const V='mbl-v3';
+const V='mbl-v4';
 const FILES=['./','index.html','logo.svg','icon-192.png','icon-512.png','apple-touch-icon.png','manifest.webmanifest',
  'fonts/Tajawal-Regular.ttf','fonts/Tajawal-Medium.ttf','fonts/Tajawal-Bold.ttf','fonts/Tajawal-ExtraBold.ttf'];
 

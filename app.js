@@ -23,10 +23,64 @@ const IC={
  router:'<rect x="3" y="12" width="18" height="8" rx="2"/><path d="M7 16h.01M10 16h.01M17 8a5 5 0 0 0-5-5M17 11a8 8 0 0 0-8-8"/>',
  check:'<path d="M4 12.5l5 5L20 6.5"/>',
  note:'<path d="M4 4h11l5 5v11H4z"/><path d="M15 4v5h5M8 13h8M8 17h5"/>',
- bolt:'<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>'
+ bolt:'<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>',
+ bell:'<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>'
 };
 const ico=(k,cls='i')=>'<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[k]||'')+'</svg>';
 const logoSrc=()=>((S.set&&S.set.logo)||'logo.svg');
+
+/* ---------- cancellation pipeline (نزل العرض ← انتظار الإلغاء ← انتظار كود الإلغاء ← تم الإلغاء) ---------- */
+const CSTEPS=[['offer','نزل العرض'],['we_wait','في انتظار الإلغاء'],['code_wait','في انتظار كود الإلغاء'],['done','تم الإلغاء']];
+const CSTAGEK={offer:'cancel_offer',we_wait:'cancel_wait',code_wait:'cancel_code',done:'cancel_done'};
+const CXSHORT=['نزل العرض','انتظار الإلغاء','انتظار الكود','تم الإلغاء'];
+const CXB=['b-cx1','b-cx2','b-cx3','b-cx4'];
+function cstageOf(c){
+ const d=(c&&c.data)||{},st=d.cancel||{};
+ let idx=-1;CSTEPS.forEach((s,i)=>{if(st[s[0]])idx=i});
+ if(idx<0&&d.weCancel===true)idx=3; /* عميل كان متسجل قبل كده إنه اتلغى من وى */
+ return idx;
+}
+function cxChip(c){const i=cstageOf(c);return i<0?'':'<span class="badge '+CXB[i]+'">'+CXSHORT[i]+'</span>'}
+function cancelBlock(c){
+ const d=c.data||{},st=d.cancel||{},cur=cstageOf(c),legacy=cur>=0&&!Object.keys(st).length;
+ const steps=CSTEPS.map((s,i)=>{
+  const k=s[0],rec=st[k]||(legacy&&i===3?{at:null,by:null}:null),on=!!rec||i<=cur;
+  const cls=i===cur?(i===CSTEPS.length-1?'fin':'cur'):(on?'done':'');
+  const stamp=on?(rec&&rec.at?E(staffName(rec.by))+' · '+fmtTs(rec.at):(legacy?'مسجل قبل كده':'')):'';
+  return `<button class="pstep ${cls}" data-act="cstep" data-id="${c.id}" data-v="${k}">
+   <span class="pdot">${on?ico('check'):(i+1)}</span>
+   <span class="pbody"><b>${s[1]}</b>${stamp?`<small>${stamp}</small>`:''}</span></button>`}).join('');
+ return `<div class="card"><div class="row sp"><h3 style="margin:0">إلغاء الخط من الشركة</h3>${cur<0?'<span class="sm muted">لسه ما بدأش</span>':'<span class="badge '+CXB[cur]+'">'+CXSHORT[cur]+'</span>'}</div>
+  <div class="pipe">${steps}</div>
+  <p class="sm muted" style="margin:10px 0 0">دوس على المرحلة اللي وصلها العميل — هتتسجل باسمك ووقتها. دوس على مرحلة مسجّلة تشيلها هي واللي بعدها.</p></div>`;
+}
+
+/* ---------- activity feed / notifications ---------- */
+function updLine(u){const l=UPDK[u&&u.kind]||'';const t=String((u&&u.text)||'').trim();return t?l+' — '+t:l}
+function notifItems(limit){
+ const out=[];
+ for(const u of S.upds.values()){const d=u.data;if(!d||!d.clientId)continue;out.push({at:+d.at||0,by:d.by,clientId:d.clientId,kind:d.kind,text:d.text||''})}
+ for(const p of S.pays.values()){const d=p.data;if(!d||!d.clientId)continue;out.push({at:+d.at||0,by:d.by,clientId:d.clientId,kind:'pay',text:(d.item||'دفعة')+' '+(+d.amount||0).toLocaleString('en-US')+' ج'})}
+ for(const c of S.clients.values()){const d=c.data;if(!d||!d.createdAt)continue;out.push({at:+d.createdAt,by:c.owner,clientId:c.id,kind:'newclient',text:''})}
+ out.sort((a,b)=>b.at-a.at);
+ return limit>0?out.slice(0,limit):out;
+}
+function notifUnread(){const me=S.user?S.user.id:null,seen=S.notifSeen||0;return notifItems(0).filter(i=>i.at>seen&&i.by!==me).length}
+function paintBell(){const el=$('#nbadge');if(!el)return;const n=notifUnread();
+ if(n>0){el.textContent=n>99?'99+':String(n);el.hidden=false}else{el.hidden=true}}
+function markNotifRead(){S.notifSeen=Date.now();metaSet('notif:'+(S.user?S.user.id:'local'),S.notifSeen).catch(()=>{});paintBell()}
+function notifSheet(){
+ const me=S.user?S.user.id:null,seen=S.notifSeen||0;
+ const items=notifItems(80).map(i=>({...i,unread:i.at>seen&&i.by!==me}));
+ const nic=k=>k==='pay'?'card':k==='newclient'?'clients':k==='edit'?'edit':(k&&k.indexOf('cancel_')===0)?'clock':'note';
+ sheet(`<h2><span>الإشعارات</span><button class="x" data-act="close">✕</button></h2>
+  ${items.length?`<div class="nfeed">${items.map(i=>{const c=S.clients.get(i.clientId);return `<div class="nrow ${i.unread?'new':''}" data-act="client" data-id="${i.clientId}">
+   <div class="uic">${ico(nic(i.kind))}</div>
+   <div style="flex:1;min-width:0"><b>${E(c?c.data.name:'عميل محذوف')}</b><span>${E(updLine(i))}</span><small>${E(staffName(i.by))} · ${fmtTs(i.at)}</small></div>
+   ${i.unread?'<i class="ndot"></i>':''}</div>`}).join('')}</div>`:'<div class="empty">مفيش إشعارات لسه</div>'}
+  <p class="sm muted" style="margin:10px 0 0">الإشعارات بتتجمع من أي تحديث أو دفعة أو تعديل على أي عميل، من أي حساب. دوس على الإشعار يفتح ملف العميل.</p>`);
+ markNotifRead();
+}
 
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function sheet(html){closeSheet();const d=document.createElement('div');d.className='ov';d.id='ovl';d.innerHTML='<div class="sh">'+html+'</div>';d.addEventListener('mousedown',e=>{if(e.target===d)closeSheet()});document.body.appendChild(d);return d}
@@ -113,7 +167,7 @@ function startApp(){
   <div id="sideNav"></div><div style="flex:1"></div>
   <div class="sm" style="color:#9fb4e6;padding:8px" id="sideUser"></div></aside>
  <div class="main"><nav class="nav" id="bnav"></nav>
-  <header class="top"><img class="logo" src="${logoSrc()}" alt=""><div class="who"><b id="whoName"></b><span id="ttl"></span></div><div class="syncb" id="syncb" data-act="sync"></div><button class="lgout" data-act="logout" aria-label="خروج" title="خروج">${ico('out')}</button></header>
+  <header class="top"><img class="logo" src="${logoSrc()}" alt=""><div class="who"><b id="whoName"></b><span id="ttl"></span></div><div class="syncb" id="syncb" data-act="sync"></div><button class="bell" id="bellb" data-act="notif" aria-label="الإشعارات" title="الإشعارات">${ico('bell')}<span class="nbadge" id="nbadge" hidden></span></button><button class="lgout" data-act="logout" aria-label="خروج" title="خروج">${ico('out')}</button></header>
   <div class="page" id="page"></div></div>
  <button class="fab" data-act="addclient" aria-label="عميل جديد">${ico('plus')}</button></div>`;
  const it=navItems();
@@ -132,7 +186,7 @@ function render(){
  $$('#bnav button,#sideNav button').forEach(b=>{const v=b.dataset.v;b.classList.toggle('on',v===S.view||(S.view==='client'&&v==='clients'))});
  document.body.classList.toggle('no-fab',S.view==='client'||S.view==='admin'||S.view==='set');
  const p=$('#page');if(p)p.innerHTML=(map[S.view]||vHome)();
- bindView();
+ bindView();paintBell();
 }
 function bindView(){
  const q=$('#cq');if(q){q.value=S.clientQ;q.oninput=()=>{S.clientQ=q.value;const p=$('#page');p.innerHTML=vClients();const q2=$('#cq');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length);bindView()}}
@@ -155,7 +209,7 @@ function vHome(){
  <div class="row wrap" style="margin-bottom:12px"><button class="btn" data-act="addclient">${ico('plus')} عميل جديد</button><button class="btn sec" data-act="addtask">${ico('plus')} مهمة جديدة</button></div>
  <div class="grid2"><div>
   <div class="card"><h3>مهام مستحقة</h3>${dueToday.length?dueToday.slice(0,6).map(trowTask).join(''):'<div class="empty">مفيش مهام مستحقة النهاردة</div>'}</div>
-  <div class="card"><h3>آخر التحديثات</h3>${upds.length?upds.map(u=>{const c=S.clients.get(u.data.clientId);return `<div class="urow" data-act="client" data-id="${u.data.clientId}"><div class="uic">${ico('note')}</div><div style="flex:1;min-width:0"><b>${E(c?c.data.name:'عميل محذوف')}</b><span>${E(UPDK[u.data.kind]||'')} — ${E(u.data.text||'')}</span><small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div></div>`}).join(''):'<div class="empty">لسه مفيش تحديثات</div>'}</div>
+  <div class="card"><h3>آخر التحديثات</h3>${upds.length?upds.map(u=>{const c=S.clients.get(u.data.clientId);return `<div class="urow" data-act="client" data-id="${u.data.clientId}"><div class="uic">${ico('note')}</div><div style="flex:1;min-width:0"><b>${E(c?c.data.name:'عميل محذوف')}</b><span>${E(updLine(u.data))}</span><small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div></div>`}).join(''):'<div class="empty">لسه مفيش تحديثات</div>'}</div>
  </div><div>
   <div class="card"><h3>عملاء محتاجين متابعة</h3>${cs.filter(c=>c.data.status==='new'||c.data.status==='contacted').slice(0,6).map(c=>crow(c)).join('')||'<div class="empty">تمام، مفيش متابعات</div>'}</div>
  </div></div>`;
@@ -165,9 +219,9 @@ function crow(c){
  const last=updsOf(c.id)[0];
  return `<div class="crow" data-act="client" data-id="${c.id}">
   <div class="av">${E((d.name||'?').trim().charAt(0))}</div>
-  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span>${d.weCancel===true?'<span class="badge b-done">ملغي من وى</span>':''}</div>
-   <div class="csub">${d.pkg?`<span class="pk">${E(d.pkg)}${d.price?' · '+E(String(d.price))+' ج':''}</span>`:''}${d.mobile?`<a class="cph" href="tel:${E(d.mobile)}" dir="ltr">${E(d.mobile)}</a><a class="cwa" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener" aria-label="واتساب">${ico('wa')}</a>`:'<span dir="ltr">—</span>'}${d.landline?`<a class="cph muted2" href="tel:${E(d.landline)}" dir="ltr">أرضي ${E(d.landline)}</a>`:''}</div>
-   ${last?`<div class="clast">${ico('clock')}<span>${E(UPDK[last.data.kind]||'')} · ${E(last.data.text||'')} — ${E(staffName(last.data.by))} · ${fmtTs(last.data.at)}</span></div>`:''}</div>
+  <div class="cmain"><div class="ctop"><b>${E(d.name)}</b><span class="badge ${st[1]}">${st[0]}</span></div>
+   <div class="csub">${cxChip(c)}${d.pkg?`<span class="pk">${E(d.pkg)}${d.price?' · '+E(String(d.price))+' ج':''}</span>`:''}${d.mobile?`<a class="cph" href="tel:${E(d.mobile)}" dir="ltr">${E(d.mobile)}</a><a class="cwa" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener" aria-label="واتساب">${ico('wa')}</a>`:'<span dir="ltr">—</span>'}${d.landline?`<a class="cph muted2" href="tel:${E(d.landline)}" dir="ltr">أرضي ${E(d.landline)}</a>`:''}</div>
+   ${last?`<div class="clast">${ico('clock')}<span>${E(updLine(last.data))} — ${E(staffName(last.data.by))} · ${fmtTs(last.data.at)}</span></div>`:''}</div>
   <div class="cend">${ico('back')}</div></div>`;
 }
 function vClients(){
@@ -237,14 +291,12 @@ function vClient(){
  return `<button class="btn ghost sm" data-act="nav" data-v="clients" style="margin-bottom:10px">${ico('back')} العملاء</button>
  <div class="card clihead"><div class="row sp"><div class="row"><div class="av big">${E((d.name||'?').charAt(0))}</div><div><h2>${E(d.name)}</h2><span class="badge ${st[1]}">${st[0]}</span>${d.pkg?` <span class="badge">${E(d.pkg)}${d.price?' · '+E(String(d.price))+' ج':''}</span>`:''}</div></div>
   <button class="btn sec sm" data-act="editclient" data-id="${c.id}" aria-label="تعديل">${ico('edit')}</button></div>
-  <div class="webar"><span class="welbl">إلغاء من الشركة (وى)؟</span>
-   <div class="weseg"><button class="onyes ${d.weCancel===true?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="1">نعم، اتلغى</button><button class="ono ${d.weCancel===false?'on':''}" data-act="wecancel" data-id="${c.id}" data-v="0">لا، لسه</button></div>
-   ${d.weCancel===undefined||d.weCancel===null?'<span class="sm muted">لسه مش متحدد</span>':''}</div>
   <div class="row wrap" style="margin-top:12px">
    ${d.mobile?`<a class="btn sm ghost" href="tel:${E(d.mobile)}">${ico('phone')} اتصال</a><a class="btn sm ok" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')} واتساب</a>`:''}
    ${d.status!=='subscribed'?`<button class="btn sm ghost" data-act="orangeok" data-id="${c.id}">${ico('bolt')} تم تفعيل أورنج</button><button class="btn sm" data-act="subscribe" data-id="${c.id}">${ico('wifi')} تم الاشتراك</button>`:`<button class="btn sm ghost" data-act="unsubscribe" data-id="${c.id}">إلغاء الاشتراك</button>`}
   </div>
-  ${up.length?`<div class="lasttouch">${ico('clock')}<span>آخر تحديث: <b>${E(UPDK[up[0].data.kind]||'')}</b> — ${E(up[0].data.text||'')}</span><small>${E(staffName(up[0].data.by))} · ${fmtTs(up[0].data.at)}</small></div>`:'<div class="lasttouch empty2">لسه مفيش تحديث — أول ما تكتب «ايه اللي تم» هيظهر هنا مين آخر واحد لمس العميل وامتى.</div>'}</div>
+  ${up.length?`<div class="lasttouch">${ico('clock')}<span>آخر تحديث: <b>${E(UPDK[up[0].data.kind]||'')}</b>${up[0].data.text?' — '+E(up[0].data.text):''}</span><small>${E(staffName(up[0].data.by))} · ${fmtTs(up[0].data.at)}</small></div>`:'<div class="lasttouch empty2">لسه مفيش تحديث — أول ما تكتب «ايه اللي تم» هيظهر هنا مين آخر واحد لمس العميل وامتى.</div>'}</div>
+ ${cancelBlock(c)}
  <div class="card"><h3>البيانات</h3><div class="info">
   <div><small>الموبايل — واتساب</small>${d.mobile?`<a class="telink wa" href="https://wa.me/${E(waNum(d.mobile))}" target="_blank" rel="noopener">${ico('wa')}<span dir="ltr">${E(d.mobile)}</span></a>`:'<span>—</span>'}</div>
   <div><small>الأرضي — اتصال</small>${d.landline?`<a class="telink" href="tel:${E(d.landline)}">${ico('phone')}<span dir="ltr">${E(d.landline)}</span></a>`:'<span>—</span>'}</div>
@@ -263,11 +315,11 @@ function vClient(){
   ${paysOf(c.id).length?`<div class="paylist">${paysOf(c.id).map(p=>`<div class="payrow"><div><b>${E(p.data.item||'دفعة')}</b><small>${fmtD(p.data.date)} · ${E(staffName(p.data.by))}</small></div><div class="row" style="gap:8px"><b class="amt">${(+p.data.amount||0).toLocaleString('en-US')} ج</b><button class="x sm" data-act="delpay" data-id="${p.id}" aria-label="حذف">✕</button></div></div>`).join('')}</div>`:'<div class="empty">مفيش مدفوعات مسجلة</div>'}
   <button class="btn ok sm" style="margin-top:8px" data-act="addpay" data-id="${c.id}">${ico('plus')} تسجيل دفعة</button></div>
  <div class="card"><h3>تحديث جديد</h3>
-  <div class="upform"><select id="uk" onchange="ukHint(this)">${Object.entries(UPDK).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+  <div class="upform"><select id="uk" onchange="ukHint(this)">${PICKK.map(k=>`<option value="${k}">${UPDK[k]}</option>`).join('')}</select>
   <textarea id="ut" rows="3" placeholder="ايه اللي تم مع العميل؟ مثال: اتصلت بيه ووعد يرد بعد ما يشوف التغطية"></textarea>
   <div class="ukhint" id="ukh"></div>
   <button class="btn" data-act="addupdate" data-id="${c.id}">${ico('plus')} حفظ التحديث</button></div></div>
- <div class="card"><h3>سجل التحديثات (${up.length})</h3>${up.length?`<div class="hist">${up.map(u=>`<div><b>${E(UPDK[u.data.kind]||'')}</b> ${E(u.data.text||'')}<small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div>`).join('')}</div>`:'<div class="empty">لسه مفيش تحديثات على العميل ده</div>'}</div>
+ <div class="card"><h3>سجل التحديثات (${up.length})</h3>${up.length?`<div class="hist">${up.map(u=>`<div><b>${E(UPDK[u.data.kind]||'')}</b>${u.data.text?' '+E(u.data.text):''}<small>${fmtTs(u.data.at)} · ${E(staffName(u.data.by))}</small></div>`).join('')}</div>`:'<div class="empty">لسه مفيش تحديثات على العميل ده</div>'}</div>
  <div class="card"><h3>مهام العميل</h3>${ts.length?ts.map(trowTask).join(''):'<div class="empty">مفيش مهام</div>'}<button class="btn sec sm" style="margin-top:8px" data-act="addtask" data-id="${c.id}">${ico('plus')} مهمة للعميل</button></div>`;
 }
 function vAdmin(){
@@ -438,6 +490,13 @@ const ACT={
    const pend={...PEND};PEND={};
    for(const slot of Object.keys(pend)){const old=PFCID?fileSlot(PFCID,slot):null;
     await saveRec('file',old?old.id:uid(),{clientId:cid,slot,name:slot+'.jpg',type:'image/jpeg',data:pend[slot],at:Date.now(),by:S.user.id})}
+   if(old){
+    const ch=[],sv=v=>String(v==null?'':v);
+    const cmp=(k,l)=>{if(sv(old.data[k])!==sv(data[k]))ch.push(l+': '+(sv(old.data[k])||'—')+' ← '+(sv(data[k])||'—'))};
+    cmp('name','الاسم');cmp('pkg','الباقة');cmp('price','السعر');cmp('mobile','الموبايل');cmp('landline','الأرضي');cmp('area','المنطقة');
+    if(sv(old.data.status)!==sv(data.status))ch.push('الحالة: '+((STATUS[old.data.status]||[])[0]||'—')+' ← '+((STATUS[data.status]||[])[0]||'—'));
+    if(ch.length)await saveRec('upd',uid(),{clientId:cid,kind:'edit',text:ch.join(' · '),at:Date.now(),by:S.user.id});
+   }
    closeSheet();if(!id){S.curClient=null;S.view='clients'}render();toast(id?'تم التعديل':'تم إضافة العميل')});
  },
  subscribe:id=>subscribeForm(S.clients.get(id)),
@@ -500,9 +559,25 @@ const ACT={
  },
  viewfile:id=>viewFile(id),
  dlfile:id=>dlPhoto(id),
- wecancel:(id,v)=>{const c=S.clients.get(id);if(!c)return;const val=v==='1'?true:false;
-  if(c.data.weCancel===val)return;
-  saveRec('client',id,{...c.data,weCancel:val}).then(()=>saveRec('upd',uid(),{clientId:id,kind:'we_cancel',text:val?'العميل أكد إنه ألغى من وى':'لسه شغال على وى',at:Date.now(),by:S.user.id})).then(()=>{render();toast(val?'اتسجل: اتلغى من وى':'اتسجل: لسه على وى')})},
+ cstep:(id,v)=>{
+  const c=S.clients.get(id);if(!c)return;
+  const i=CSTEPS.findIndex(s=>s[0]===v);if(i<0)return;
+  const cur=cstageOf(c),cancel={...(c.data.cancel||{})};
+  if(i<=cur){
+   if(!confirm('تشيل مرحلة «'+CSTEPS[i][1]+'» والمراحل اللي بعدها؟'))return;
+   for(let k=i;k<CSTEPS.length;k++)delete cancel[CSTEPS[k][0]];
+   saveRec('client',id,{...c.data,cancel,weCancel:null})
+    .then(()=>saveRec('upd',uid(),{clientId:id,kind:'note',text:'تراجع عن مرحلة: '+CSTEPS[i][1],at:Date.now(),by:S.user.id}))
+    .then(()=>{render();toast('تم شيل المرحلة')});
+   return;
+  }
+  const at=Date.now();
+  for(let k=cur+1;k<=i;k++)cancel[CSTEPS[k][0]]={at,by:S.user.id};
+  saveRec('client',id,{...c.data,cancel,weCancel:null})
+   .then(()=>saveRec('upd',uid(),{clientId:id,kind:CSTAGEK[CSTEPS[i][0]],text:'',at,by:S.user.id}))
+   .then(()=>{render();toast('اتسجل: '+CSTEPS[i][1])});
+ },
+ notif:()=>notifSheet(),
  delfile:id=>{const f=S.files.get(id);if(!f||!confirm('حذف الصورة؟'))return;delRec(f).then(()=>{closeSheet();render();toast('تم الحذف')})},
  addstaff:async()=>{
   const name=$('#sn').value.trim(),un=$('#su').value.trim().toLowerCase(),em=$('#se').value.trim().toLowerCase(),pw=$('#sp').value;
